@@ -10,7 +10,9 @@ import {
   User as UserIcon, 
   FileText, 
   RotateCcw,
-  Check
+  Check,
+  CalendarDays,
+  History
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import logo1Img from '../assets/logo1.png';
@@ -38,6 +40,9 @@ interface MenuDrawerProps {
   totalMachinesCount: number;
   filteredMachinesCount: number;
   onClearFilters: () => void;
+  onSearchByMonth?: (monthStr?: string) => void;
+  onSearchByMachine?: (machine: string) => void;
+  selectedDate?: string;
 }
 
 export const MenuDrawer: React.FC<MenuDrawerProps> = ({
@@ -59,7 +64,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onShiftFilterChange,
   totalMachinesCount,
   filteredMachinesCount,
-  onClearFilters
+  onClearFilters,
+  onSearchByMonth,
+  onSearchByMachine,
+  selectedDate
 }) => {
   if (!isOpen) return null;
 
@@ -244,9 +252,25 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
             {/* Filtro das Máquinas */}
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Filtrar máquina específica:
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] text-slate-400">
+                  Filtrar máquina específica:
+                </label>
+                {selectedMachineFilter !== 'ALL' && onSearchByMachine && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSearchByMachine(selectedMachineFilter);
+                      onClose();
+                    }}
+                    className="flex items-center gap-1 text-[10px] font-bold text-red-400 hover:text-white cursor-pointer"
+                    title={`Ver todo o histórico da ${selectedMachineFilter}`}
+                  >
+                    <History className="w-3 h-3" />
+                    <span>Ver Histórico</span>
+                  </button>
+                )}
+              </div>
               <select
                 value={selectedMachineFilter}
                 onChange={(e) => onMachineFilterChange(e.target.value)}
@@ -258,6 +282,21 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 ))}
               </select>
             </div>
+
+            {/* Ação rápida para ver todo o mês */}
+            {onSearchByMonth && selectedDate && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchByMonth(selectedDate.slice(0, 7));
+                  onClose();
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-red-500/15 border border-slate-700 hover:border-red-500/40 text-xs font-bold text-slate-300 hover:text-red-400 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <CalendarDays className="w-4 h-4 text-red-500" />
+                <span>Ver Todos os Dados do Mês ({selectedDate.slice(5, 7)}/{selectedDate.slice(0, 4)})</span>
+              </button>
+            )}
 
             {/* Filtro por Turno */}
             <div>

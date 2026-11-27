@@ -1,20 +1,20 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  Clock, 
-  Save, 
-  Lock, 
-  Unlock, 
-  CheckCircle2, 
+import {
+  Clock,
+  Save,
+  Lock,
+  Unlock,
+  CheckCircle2,
   Check,
-  Trash2, 
-  Search, 
-  ChevronLeft, 
-  ChevronRight, 
-  Loader2, 
-  FileText, 
-  Eye, 
-  PenLine, 
-  Menu, 
+  Trash2,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  FileText,
+  Eye,
+  PenLine,
+  Menu,
   Filter,
   History,
   ArrowRight,
@@ -22,14 +22,15 @@ import {
   Moon,
   LogOut,
   Printer,
+  CalendarDays,
   User as UserIcon
 } from 'lucide-react';
 import logo1Img from './assets/logo1.png';
-import { 
-  auth, 
-  getDailyReportFirebase, 
+import {
+  auth,
+  getDailyReportFirebase,
   getInheritedMachineParts,
-  saveDailyReportFirebase, 
+  saveDailyReportFirebase,
   getUserProfileFirebase,
   searchAllDailyReportsFirebase
 } from './firebase';
@@ -37,11 +38,11 @@ import type { GlobalSearchResult } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import type { DailyProcessReport, ShiftReport, UserProfile } from './types';
-import { 
-  SHIFTS_CONFIG, 
-  getLocalDateString, 
-  isShiftTimeActive, 
-  getCurrentActiveShift 
+import {
+  SHIFTS_CONFIG,
+  getLocalDateString,
+  isShiftTimeActive,
+  getCurrentActiveShift
 } from './shiftUtils';
 import type { ShiftKey } from './shiftUtils';
 import { DEFAULT_MACHINES, INITIAL_MACHINE_PARTS, sanitizePartCode } from './constants/machines';
@@ -63,7 +64,7 @@ export default function App() {
   // Data e Turno selecionados
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString());
   const [activeShift, setActiveShift] = useState<ShiftKey>(() => getCurrentActiveShift());
-  
+
   // Relatório do dia carregado sob demanda (1 único documento por vez)
   const [report, setReport] = useState<DailyProcessReport | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -100,28 +101,90 @@ export default function App() {
   // Menu popup do perfil / login circular
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
+  // Nomes dos meses em português para formatação amigável
+  const MONTH_NAMES_BR: Record<string, string> = {
+    '01': 'Janeiro',
+    '02': 'Fevereiro',
+    '03': 'Março',
+    '04': 'Abril',
+    '05': 'Maio',
+    '06': 'Junho',
+    '07': 'Julho',
+    '08': 'Agosto',
+    '09': 'Setembro',
+    '10': 'Outubro',
+    '11': 'Novembro',
+    '12': 'Dezembro'
+  };
+
+  const formatMonthYearBr = (monthKey: string) => {
+    if (!monthKey || !monthKey.includes('-')) return monthKey || '';
+    const [y, m] = monthKey.split('-');
+    const name = MONTH_NAMES_BR[m] || m;
+    return `${name} de ${y}`;
+  };
+
   // Filtros de interface
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMachineFilter, setSelectedMachineFilter] = useState<string>('ALL');
   const [filterOnlyWithNotes, setFilterOnlyWithNotes] = useState(false);
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<'ALL' | 'shift1' | 'shift2' | 'shift3'>('ALL');
 
-  // Busca Global em Todos os Relatórios e Datas
+  // Busca Global em Todos os Relatórios e Datas (Texto, Mês Inteiro ou Máquina Específica)
   const [globalSearchResults, setGlobalSearchResults] = useState<GlobalSearchResult[]>([]);
   const [isSearchingGlobal, setIsSearchingGlobal] = useState<boolean>(false);
   const [hasSearchedGlobal, setHasSearchedGlobal] = useState<boolean>(false);
+  const [globalSearchMode, setGlobalSearchMode] = useState<{
+    type: 'TEXT' | 'MONTH' | 'MACHINE';
+    target: string;
+  }>({ type: 'TEXT', target: '' });
+
+  // Dispara busca completa de todo o mês
+  const handleSearchByMonth = async (monthStr?: string) => {
+    const mStr = monthStr || selectedDate.slice(0, 7);
+    setGlobalSearchMode({ type: 'MONTH', target: mStr });
+    setIsSearchingGlobal(true);
+    setHasSearchedGlobal(true);
+    try {
+      const results = await searchAllDailyReportsFirebase({ month: mStr });
+      setGlobalSearchResults(results);
+    } catch (err) {
+      console.error('Erro na pesquisa do mês:', err);
+    } finally {
+      setIsSearchingGlobal(false);
+    }
+  };
+
+  // Dispara busca completa do histórico de uma máquina
+  const handleSearchByMachine = async (machineName: string) => {
+    if (!machineName || machineName === 'ALL') return;
+    setGlobalSearchMode({ type: 'MACHINE', target: machineName });
+    setIsSearchingGlobal(true);
+    setHasSearchedGlobal(true);
+    try {
+      const results = await searchAllDailyReportsFirebase({ machine: machineName });
+      setGlobalSearchResults(results);
+    } catch (err) {
+      console.error('Erro na pesquisa da máquina:', err);
+    } finally {
+      setIsSearchingGlobal(false);
+    }
+  };
 
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
-      setGlobalSearchResults([]);
-      setHasSearchedGlobal(false);
+      if (globalSearchMode.type === 'TEXT') {
+        setGlobalSearchResults([]);
+        setHasSearchedGlobal(false);
+      }
       return;
     }
 
     const timer = setTimeout(async () => {
       setIsSearchingGlobal(true);
       setHasSearchedGlobal(true);
+      setGlobalSearchMode({ type: 'TEXT', target: q });
       try {
         const results = await searchAllDailyReportsFirebase(q);
         setGlobalSearchResults(results);
@@ -143,6 +206,7 @@ export default function App() {
     setSelectedShiftFilter('ALL');
     setGlobalSearchResults([]);
     setHasSearchedGlobal(false);
+    setGlobalSearchMode({ type: 'TEXT', target: '' });
   };
 
   // Bloqueio de segurança: Não permite tela do processo (edição) se não estiver conectado a um usuário
@@ -311,7 +375,7 @@ export default function App() {
   const filteredMachines = useMemo(() => {
     return allMachines.filter((m) => {
       if (selectedMachineFilter !== 'ALL' && m !== selectedMachineFilter) return false;
-      
+
       const q = searchQuery.trim().toLowerCase();
       if (q) {
         const matchName = m.toLowerCase().includes(q);
@@ -446,11 +510,10 @@ export default function App() {
           setViewMode('READ');
           setSelectedMachineFilter('ALL');
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'READ'
+        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${viewMode === 'READ'
             ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm'
             : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-        }`}
+          }`}
         title="Visualizar matriz de todas as máquinas nos 3 turnos"
       >
         <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -464,11 +527,10 @@ export default function App() {
           }
           setViewMode('EDIT');
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-          viewMode === 'EDIT'
+        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${viewMode === 'EDIT'
             ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm'
             : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-        }`}
+          }`}
         title={userProfile ? "Preencher apontamentos do turno" : "Identifique-se com usuário para preencher"}
       >
         <PenLine className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -477,51 +539,66 @@ export default function App() {
     </div>
   );
 
-  // Navegação de Data - Colocada DIRETAMENTE NA FRENTE DO PREENCHER
+  // Navegação de Data - Colocada DIRETAMENTE NA FRENTE DO PREENCHER (com opção de ver todo o mês)
   const renderDateSelector = () => (
-    <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
-      <button
-        onClick={() => handleShiftDate(-1)}
-        className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-        title="Dia anterior"
-      >
-        <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-      </button>
+    <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
+        <button
+          onClick={() => handleShiftDate(-1)}
+          className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+          title="Dia anterior"
+        >
+          <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        </button>
 
-      <div className="flex items-center px-1 text-red-400 font-sans font-normal text-[11px] sm:text-xs">
-        <input
-          type="date"
-          value={selectedDate}
-          onChange={(e) => setSelectedDate(e.target.value)}
-          className="px-0 py-0.5 bg-transparent text-[11px] sm:text-xs font-normal font-sans text-red-400 focus:outline-none cursor-pointer border-none"
-        />
+        <div className="flex items-center px-1 text-red-400 font-sans font-normal text-[11px] sm:text-xs">
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="px-0 py-0.5 bg-transparent text-[11px] sm:text-xs font-normal font-sans text-red-400 focus:outline-none cursor-pointer border-none"
+          />
+        </div>
+
+        <button
+          onClick={() => handleShiftDate(1)}
+          className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+          title="Próximo dia"
+        >
+          <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        </button>
+
+        {selectedDate !== getLocalDateString() && (
+          <button
+            onClick={() => setSelectedDate(getLocalDateString())}
+            className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
+            title="Voltar para Hoje"
+          >
+            Hoje
+          </button>
+        )}
       </div>
 
+      {/* Botão de Ver Mês Inteiro */}
       <button
-        onClick={() => handleShiftDate(1)}
-        className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-        title="Próximo dia"
+        type="button"
+        onClick={() => handleSearchByMonth(selectedDate.slice(0, 7))}
+        className="flex items-center gap-1 px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-bold bg-slate-950 hover:bg-red-600/20 text-slate-300 hover:text-red-400 border border-slate-800 hover:border-red-500/50 transition-all cursor-pointer whitespace-nowrap shadow-xs"
+        title={`Clique para pesquisar e ver todos os apontamentos de ${formatMonthYearBr(selectedDate.slice(0, 7))}`}
       >
-        <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        <CalendarDays className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-500 shrink-0" />
+        <span className="hidden md:inline">Ver Mês</span>
+        <span className="font-mono text-[10px] text-red-400">
+          ({selectedDate.slice(5, 7)}/{selectedDate.slice(0, 4)})
+        </span>
       </button>
-
-      {selectedDate !== getLocalDateString() && (
-        <button
-          onClick={() => setSelectedDate(getLocalDateString())}
-          className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
-          title="Voltar para Hoje"
-        >
-          Hoje
-        </button>
-      )}
     </div>
   );
 
   // Seletor dos 3 Turnos: Suporta modo compacto ou largura total (para celular)
   const renderShiftSelector = (isFullWidth = false) => (
-    <div className={`p-0.5 bg-slate-950 border border-slate-800 rounded-xl shrink-0 ${
-      isFullWidth ? 'grid grid-cols-3 gap-1 w-full' : 'flex items-center gap-1 overflow-x-auto'
-    }`}>
+    <div className={`p-0.5 bg-slate-950 border border-slate-800 rounded-xl shrink-0 ${isFullWidth ? 'grid grid-cols-3 gap-1 w-full' : 'flex items-center gap-1 overflow-x-auto'
+      }`}>
       {(['shift1', 'shift2', 'shift3'] as const).map((sk) => {
         const cfg = SHIFTS_CONFIG[sk];
         const isSelected = activeShift === sk;
@@ -542,13 +619,11 @@ export default function App() {
               }
             }}
             title={`${cfg.name} (${cfg.startTime} - ${cfg.endTime})`}
-            className={`flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-              isFullWidth ? 'w-full' : ''
-            } ${
-              isSelected
+            className={`flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${isFullWidth ? 'w-full' : ''
+              } ${isSelected
                 ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm border border-red-500'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/40'
-            }`}
+              }`}
           >
             <span>{shiftLabels[sk]}</span>
 
@@ -653,7 +728,7 @@ export default function App() {
                         {/* Menu popup flutuante */}
                         <div className="absolute right-0 top-full mt-2 w-48 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-2 z-50 animate-fade-in">
                           <div className="px-2.5 py-1.5 border-b border-slate-800 mb-1">
-                            <div 
+                            <div
                               className="text-xs font-bold text-white truncate"
                               title={userProfile.username || userProfile.name || ''}
                             >
@@ -752,15 +827,84 @@ export default function App() {
         {/* ── PAINEL DE RESULTADOS DA BUSCA GLOBAL (TODOS OS RELATÓRIOS E DATAS) ── */}
         {hasSearchedGlobal && (
           <div className="no-print print:hidden bg-slate-900 border border-red-500/40 rounded-2xl p-3.5 space-y-3 shadow-xl animate-fade-in">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800">
               <div className="flex items-center gap-2">
-                <History className="w-4 h-4 text-red-500 shrink-0" />
-                <h3 className="text-xs sm:text-sm font-bold text-white">
-                  Busca em Todos os Relatórios e Datas:
-                  <span className="text-red-400 ml-1.5 font-normal">"{searchQuery}"</span>
-                </h3>
+                {globalSearchMode.type === 'MONTH' ? (
+                  <CalendarDays className="w-4 h-4 text-red-500 shrink-0" />
+                ) : globalSearchMode.type === 'MACHINE' ? (
+                  <History className="w-4 h-4 text-red-500 shrink-0" />
+                ) : (
+                  <Search className="w-4 h-4 text-red-500 shrink-0" />
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xs sm:text-sm font-bold text-white">
+                    {globalSearchMode.type === 'MONTH' ? (
+                      <>
+                        Apontamentos do Mês:
+                        <span className="text-red-400 ml-1.5 font-bold">
+                          {formatMonthYearBr(globalSearchMode.target)}
+                        </span>
+                      </>
+                    ) : globalSearchMode.type === 'MACHINE' ? (
+                      <>
+                        Histórico da Máquina:
+                        <span className="text-red-400 ml-1.5 font-bold font-mono">
+                          {globalSearchMode.target}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        Busca em Todos os Relatórios:
+                        <span className="text-red-400 ml-1.5 font-normal font-mono">
+                          "{searchQuery}"
+                        </span>
+                      </>
+                    )}
+                  </h3>
+
+                  {/* Seletor rápido para alternar o mês consultado */}
+                  {globalSearchMode.type === 'MONTH' && (
+                    <div className="flex items-center gap-1 text-[11px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                      <span>Mudar mês:</span>
+                      <input
+                        type="month"
+                        value={globalSearchMode.target}
+                        onChange={(e) => {
+                          if (e.target.value) handleSearchByMonth(e.target.value);
+                        }}
+                        className="bg-transparent text-red-400 font-mono text-[11px] focus:outline-none cursor-pointer"
+                        title="Selecione outro mês para visualizar todos os apontamentos"
+                      />
+                    </div>
+                  )}
+
+                  {/* Seletor rápido para alternar a máquina consultada */}
+                  {globalSearchMode.type === 'MACHINE' && (
+                    <div className="flex items-center gap-1 text-[11px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded-lg border border-slate-800">
+                      <span>Trocar:</span>
+                      <select
+                        value={globalSearchMode.target}
+                        onChange={(e) => {
+                          if (e.target.value && e.target.value !== 'ALL') {
+                            handleSearchByMachine(e.target.value);
+                          }
+                        }}
+                        className="bg-transparent text-red-400 font-mono text-[11px] focus:outline-none cursor-pointer"
+                        title="Selecione outra máquina para ver o histórico completo"
+                      >
+                        {allMachines.map((m) => (
+                          <option key={m} value={m} className="bg-slate-900 text-white">
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
+
+              <div className="flex items-center gap-2 self-end sm:self-auto">
                 {isSearchingGlobal ? (
                   <div className="flex items-center gap-1.5 text-xs text-red-400">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -768,7 +912,7 @@ export default function App() {
                   </div>
                 ) : (
                   <span className="text-[11px] font-mono text-slate-400">
-                    {globalSearchResults.length} encontrada{globalSearchResults.length === 1 ? '' : 's'}
+                    {globalSearchResults.length} {globalSearchResults.length === 1 ? 'registro encontrado' : 'registros encontrados'}
                   </span>
                 )}
                 <button
@@ -787,14 +931,18 @@ export default function App() {
             {isSearchingGlobal ? (
               <div className="py-6 text-center text-slate-400 text-xs flex flex-col items-center gap-2">
                 <Loader2 className="w-6 h-6 animate-spin text-red-500" />
-                <span>Buscando informações em todo o histórico de relatórios...</span>
+                <span>Buscando informações em todo o banco de dados...</span>
               </div>
             ) : globalSearchResults.length === 0 ? (
               <div className="py-5 text-center text-slate-400 text-xs italic">
-                Nenhum apontamento encontrado em nenhum relatório anterior para "{searchQuery}".
+                {globalSearchMode.type === 'MONTH'
+                  ? `Nenhum apontamento encontrado no mês de ${formatMonthYearBr(globalSearchMode.target)}.`
+                  : globalSearchMode.type === 'MACHINE'
+                    ? `Nenhum apontamento registrado para a máquina ${globalSearchMode.target}.`
+                    : `Nenhum apontamento encontrado para "${searchQuery}".`}
               </div>
             ) : (
-              <div className="max-h-72 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+              <div className="max-h-80 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
                 {globalSearchResults.map((item, idx) => {
                   const [y, m, d] = item.date.split('-');
                   const dateBr = `${d}/${m}/${y}`;
@@ -817,7 +965,7 @@ export default function App() {
                       title={`Clique para abrir o relatório de ${dateBr} (${item.shiftName})`}
                     >
                       <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1">
                           <span className="text-xs font-mono font-bold text-red-400">
                             📅 {dateBr}
                           </span>
@@ -827,9 +975,14 @@ export default function App() {
                           <span className="text-xs font-bold text-white font-mono">
                             {item.machine}
                           </span>
+                          {item.part && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-400 font-sans">
+                              Peça: {item.part}
+                            </span>
+                          )}
                           {item.operatorName && (
                             <span className="text-[10px] text-slate-400">
-                              • {item.operatorName}
+                              • Operador: {item.operatorName}
                             </span>
                           )}
                         </div>
@@ -898,6 +1051,7 @@ export default function App() {
                 onShiftFilterChange={setSelectedShiftFilter}
                 selectedMachineFilter={selectedMachineFilter}
                 onMachineFilterChange={setSelectedMachineFilter}
+                onFilterMachineAll={handleSearchByMachine}
                 onOpenMenu={() => setIsMenuOpen(true)}
                 onClearFilters={handleClearFilters}
                 onEditMachine={(machine, sk) => {
@@ -963,26 +1117,39 @@ export default function App() {
                     </div>
 
                     {/* Filtro das Máquinas */}
-                    <select
-                      value={selectedMachineFilter}
-                      onChange={(e) => setSelectedMachineFilter(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
-                      title="Filtrar máquina específica"
-                    >
-                      <option value="ALL">Todas as Máquinas</option>
-                      {allMachines.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={selectedMachineFilter}
+                        onChange={(e) => setSelectedMachineFilter(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
+                        title="Filtrar máquina específica"
+                      >
+                        <option value="ALL">Todas as Máquinas</option>
+                        {allMachines.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+
+                      {selectedMachineFilter !== 'ALL' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSearchByMachine(selectedMachineFilter)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/70 text-red-400 hover:text-white text-xs cursor-pointer transition-colors shrink-0"
+                          title={`Pesquisar todo o histórico de relatórios da ${selectedMachineFilter}`}
+                        >
+                          <History className="w-3.5 h-3.5 text-red-500" />
+                          <span>Histórico</span>
+                        </button>
+                      )}
+                    </div>
 
                     {/* Ver apenas com apontamento - Fundo igual ao do filtro de máquina e sem negrito */}
                     <button
                       onClick={() => setFilterOnlyWithNotes(!filterOnlyWithNotes)}
-                      className={`filter-match-select flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer shrink-0 bg-slate-950 border-slate-700 ${
-                        filterOnlyWithNotes
+                      className={`filter-match-select flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer shrink-0 bg-slate-950 border-slate-700 ${filterOnlyWithNotes
                           ? 'active-filter border-red-500/70 text-red-500 dark:text-red-400'
                           : 'text-slate-300 hover:text-white'
-                      }`}
+                        }`}
                       title="Exibir apenas células com anotações ou ocorrências"
                     >
                       <FileText className="w-3.5 h-3.5" />
@@ -1025,11 +1192,10 @@ export default function App() {
                       <button
                         onClick={handleSaveReport}
                         disabled={!canEdit || loading || saving}
-                        className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${
-                          saveSuccess
+                        className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${saveSuccess
                             ? 'bg-emerald-500 text-white shadow-emerald-500/20'
                             : 'bg-red-600 hover:bg-red-500 text-white shadow-red-600/20'
-                        }`}
+                          }`}
                         title="Salvar alterações imediatamente no Firebase"
                       >
                         {saving ? (
@@ -1052,122 +1218,123 @@ export default function App() {
 
                 {/* Grade de Máquinas */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredMachines.map((machine) => {
-                  const val = currentShiftData.machines?.[machine] || '';
-                  const hasVal = Boolean(val.trim());
-                  const part = getMachinePart(machine);
+                  {filteredMachines.map((machine) => {
+                    const val = currentShiftData.machines?.[machine] || '';
+                    const hasVal = Boolean(val.trim());
+                    const part = getMachinePart(machine);
 
-                  return (
-                    <div
-                      key={machine}
-                      data-machine-card={machine}
-                      className={`p-2 sm:p-2.5 rounded-xl border transition-all ${
-                        hasVal
-                          ? 'bg-white dark:bg-slate-950 border-cyan-500/40 dark:border-cyan-500/30 shadow-xs dark:shadow-md dark:shadow-cyan-950/20'
-                          : 'bg-white dark:bg-slate-950/40 border-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      {/* Header da Máquina com Nome, Badge da Peça e Botões Rápidos */}
-                      <div className="flex items-center justify-between gap-1 mb-1.5 flex-nowrap">
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white tracking-tight font-mono shrink-0">
-                            {machine}
-                          </span>
+                    return (
+                      <div
+                        key={machine}
+                        data-machine-card={machine}
+                        className={`p-2 sm:p-2.5 rounded-xl border transition-all ${hasVal
+                            ? 'bg-white dark:bg-slate-950 border-cyan-500/40 dark:border-cyan-500/30 shadow-xs dark:shadow-md dark:shadow-cyan-950/20'
+                            : 'bg-white dark:bg-slate-950/40 border-slate-200 dark:border-slate-800'
+                          }`}
+                      >
+                        {/* Header da Máquina com Nome, Badge da Peça e Botões Rápidos */}
+                        <div className="flex items-center justify-between gap-1 mb-1.5 flex-nowrap">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleSearchByMachine(machine)}
+                              className="group/btn flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white hover:text-red-500 dark:hover:text-red-400 tracking-tight font-mono shrink-0 cursor-pointer text-left"
+                              title={`Clique para pesquisar todo o histórico de relatórios da ${machine}`}
+                            >
+                              <span className="group-hover/btn:underline">{machine}</span>
+                              <History className="w-2.5 h-2.5 text-slate-400 group-hover/btn:text-red-400 opacity-60 group-hover/btn:opacity-100 transition-opacity" />
+                            </button>
 
-                          {/* Badge da Peça no estilo âmbar idêntico ao modo leitura (com fonte Inter) */}
-                          <div className="flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-sans font-bold text-[10px] shrink-0">
-                            <input
-                              type="text"
-                              disabled={!canEdit}
-                              value={part}
-                              onChange={(e) => handlePartChange(machine, e.target.value)}
-                              placeholder="0000"
-                              maxLength={4}
-                              className="part-badge-input w-9 sm:w-10 bg-transparent text-[10px] font-sans font-bold text-amber-600 dark:text-amber-400 uppercase focus:outline-none placeholder-amber-500/40 border-none p-0 text-center tracking-wider"
-                            />
+                            {/* Badge da Peça no estilo âmbar idêntico ao modo leitura (com fonte Inter) */}
+                            <div className="flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-sans font-bold text-[10px] shrink-0">
+                              <input
+                                type="text"
+                                disabled={!canEdit}
+                                value={part}
+                                onChange={(e) => handlePartChange(machine, e.target.value)}
+                                placeholder="0000"
+                                maxLength={4}
+                                className="part-badge-input w-9 sm:w-10 bg-transparent text-[10px] font-sans font-bold text-amber-600 dark:text-amber-400 uppercase focus:outline-none placeholder-amber-500/40 border-none p-0 text-center tracking-wider"
+                              />
+                            </div>
                           </div>
+
+                          {canEdit && (
+                            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleMachineChange(machine, 'OK')}
+                                className={`px-1 sm:px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold border transition-colors cursor-pointer uppercase ${val.toUpperCase() === 'OK'
+                                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/50 shadow-xs'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700'
+                                  }`}
+                              >
+                                OK
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleMachineChange(machine, 'SEM BRUTO')}
+                                className={`px-1 sm:px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold border transition-colors cursor-pointer uppercase whitespace-nowrap ${val.toUpperCase() === 'SEM BRUTO'
+                                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700'
+                                  }`}
+                              >
+                                SEM BRUTO
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleMachineChange(machine, 'MANUTENÇÃO')}
+                                className={`px-1 sm:px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold border transition-colors cursor-pointer uppercase whitespace-nowrap ${val.toUpperCase() === 'MANUTENÇÃO'
+                                    ? 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/50 shadow-xs'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700'
+                                  }`}
+                              >
+                                MANUTENÇÃO
+                              </button>
+                            </div>
+                          )}
                         </div>
 
-                        {canEdit && (
-                          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleMachineChange(machine, 'OK')}
-                              className={`px-1 sm:px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold border transition-colors cursor-pointer uppercase ${
-                                val.toUpperCase() === 'OK'
-                                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/50 shadow-xs'
-                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700'
-                              }`}
-                            >
-                              OK
-                            </button>
+                        {/* Textarea para observações da máquina: borda vermelha quando sem preenchimento, e borda negrito neutra sem cor quando selecionado */}
+                        <UppercaseTextarea
+                          rows={2}
+                          disabled={!canEdit}
+                          value={val}
+                          onValueChange={(newVal) => handleMachineChange(machine, newVal)}
+                          placeholder={canEdit ? 'SEM OCORRÊNCIAS OU DIGITE A ANOTAÇÃO...' : 'SEM OCORRÊNCIAS.'}
+                          className={`w-full p-2 rounded-lg border text-[11px] focus:outline-none resize-none custom-scrollbar transition-all ${!hasVal
+                              ? 'unfilled-textarea border-red-500 dark:border-red-500/80 bg-red-500/[0.03] dark:bg-red-500/10 text-slate-800 dark:text-slate-200 focus:border-red-600 dark:focus:border-red-400'
+                              : canEdit
+                                ? 'bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:border-slate-800 dark:focus:border-slate-200'
+                                : 'bg-slate-100/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
+                            }`}
+                        />
 
+                        {/* Botão limpar se tiver valor */}
+                        {hasVal && canEdit && (
+                          <div className="flex justify-end mt-0.5">
                             <button
                               type="button"
-                              onClick={() => handleMachineChange(machine, 'SEM BRUTO')}
-                              className={`px-1 sm:px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold border transition-colors cursor-pointer uppercase whitespace-nowrap ${
-                                val.toUpperCase() === 'SEM BRUTO'
-                                  ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs'
-                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700'
-                              }`}
+                              onClick={() => handleMachineChange(machine, '')}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-red-400 transition-colors cursor-pointer py-0 leading-none"
+                              title="Limpar anotação desta máquina"
                             >
-                              SEM BRUTO
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleMachineChange(machine, 'MANUTENÇÃO')}
-                              className={`px-1 sm:px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold border transition-colors cursor-pointer uppercase whitespace-nowrap ${
-                                val.toUpperCase() === 'MANUTENÇÃO'
-                                  ? 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/50 shadow-xs'
-                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700'
-                              }`}
-                            >
-                              MANUTENÇÃO
+                              <Trash2 className="w-2.5 h-2.5" />
+                              <span>Limpar</span>
                             </button>
                           </div>
                         )}
                       </div>
-
-                      {/* Textarea para observações da máquina: borda vermelha quando sem preenchimento, e borda negrito neutra sem cor quando selecionado */}
-                      <UppercaseTextarea
-                        rows={2}
-                        disabled={!canEdit}
-                        value={val}
-                        onValueChange={(newVal) => handleMachineChange(machine, newVal)}
-                        placeholder={canEdit ? 'SEM OCORRÊNCIAS OU DIGITE A ANOTAÇÃO...' : 'SEM OCORRÊNCIAS.'}
-                        className={`w-full p-2 rounded-lg border text-[11px] focus:outline-none resize-none custom-scrollbar transition-all ${
-                          !hasVal
-                            ? 'unfilled-textarea border-red-500 dark:border-red-500/80 bg-red-500/[0.03] dark:bg-red-500/10 text-slate-800 dark:text-slate-200 focus:border-red-600 dark:focus:border-red-400'
-                            : canEdit
-                              ? 'bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:border-slate-800 dark:focus:border-slate-200'
-                              : 'bg-slate-100/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
-                        }`}
-                      />
-
-                      {/* Botão limpar se tiver valor */}
-                      {hasVal && canEdit && (
-                        <div className="flex justify-end mt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleMachineChange(machine, '')}
-                            className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-red-400 transition-colors cursor-pointer py-0 leading-none"
-                            title="Limpar anotação desta máquina"
-                          >
-                            <Trash2 className="w-2.5 h-2.5" />
-                            <span>Limpar</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
-        </>
-      )}
-    </main>
+            )}
+          </>
+        )}
+      </main>
 
       {/* ── MODAIS ── */}
 
@@ -1197,6 +1364,9 @@ export default function App() {
         totalMachinesCount={allMachines.length}
         filteredMachinesCount={filteredMachines.length}
         onClearFilters={handleClearFilters}
+        onSearchByMonth={handleSearchByMonth}
+        onSearchByMachine={handleSearchByMachine}
+        selectedDate={selectedDate}
       />
 
       {/* ── VISUALIZAÇÃO DE IMPRESSÃO (Matriz Completa A4 Paisagem quando em modo de Edição) ── */}

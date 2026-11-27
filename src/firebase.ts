@@ -155,12 +155,81 @@ export interface GlobalSearchResult {
   machine: string;
   text: string;
   operatorName?: string;
+  part?: string;
 }
 
-// Busca em TODAS as datas e TODOS os relatórios salvos no sistema
-export async function searchAllDailyReportsFirebase(query: string): Promise<GlobalSearchResult[]> {
-  const cleanQuery = query.trim().toLowerCase();
-  if (!cleanQuery) return [];
+export interface SearchDailyReportsOptions {
+  query?: string;
+  month?: string; // Formato YYYY-MM (ex: '2026-11')
+  machine?: string;
+  onlyWithNotes?: boolean;
+}
+
+// Busca em TODAS as datas e relatórios salvos no sistema (por texto, por mês ou por máquina)
+export async function searchAllDailyReportsFirebase(
+  param: string | SearchDailyReportsOptions
+): Promise<GlobalSearchResult[]> {
+  let queryText = '';
+  let targetMonth = '';
+  let targetMachine = '';
+  let onlyWithNotes = false;
+
+  if (typeof param === 'string') {
+    const raw = param.trim();
+    if (!raw) return [];
+
+    // Detecção automática se digitou mês como YYYY-MM ou MM/YYYY
+    if (/^\d{4}-\d{2}$/.test(raw)) {
+      targetMonth = raw;
+    } else if (/^\d{2}\/\d{4}$/.test(raw)) {
+      const [m, y] = raw.split('/');
+      targetMonth = `${y}-${m}`;
+    } else {
+      // Detecção de nomes de meses em português (ex: "novembro", "novembro 2026", "outubro")
+      const monthNamesPt: Record<string, string> = {
+        janeiro: '01', jan: '01',
+        fevereiro: '02', fev: '02',
+        marco: '03', março: '03', mar: '03',
+        abril: '04', abr: '04',
+        maio: '05', mai: '05',
+        junho: '06', jun: '06',
+        julho: '07', jul: '07',
+        agosto: '08', ago: '08',
+        setembro: '09', set: '09',
+        outubro: '10', out: '10',
+        novembro: '11', nov: '11',
+        dezembro: '12', dez: '12'
+      };
+
+      const lower = raw.toLowerCase();
+      let detectedMonthNumber = '';
+      for (const [name, num] of Object.entries(monthNamesPt)) {
+        if (lower.startsWith(name) || lower.includes(` ${name}`)) {
+          detectedMonthNumber = num;
+          break;
+        }
+      }
+
+      const yearMatch = lower.match(/\b(20\d\d)\b/);
+      if (detectedMonthNumber && yearMatch) {
+        targetMonth = `${yearMatch[1]}-${detectedMonthNumber}`;
+      } else if (detectedMonthNumber) {
+        const currentYear = new Date().getFullYear();
+        targetMonth = `${currentYear}-${detectedMonthNumber}`;
+      } else {
+        queryText = lower;
+      }
+    }
+  } else if (param) {
+    queryText = (param.query || '').trim().toLowerCase();
+    targetMonth = (param.month || '').trim();
+    targetMachine = (param.machine || '').trim().toUpperCase();
+    onlyWithNotes = Boolean(param.onlyWithNotes);
+  }
+
+  if (!queryText && !targetMonth && !targetMachine) {
+    return [];
+  }
 
   try {
     const snap = await getDocs(collection(db, 'daily_reports'));
@@ -176,13 +245,17 @@ export async function searchAllDailyReportsFirebase(query: string): Promise<Glob
       const data = docSnap.data() as DailyProcessReport;
       const date = data.date || docSnap.id;
 
+      // Filtro estrito de mês quando fornecido (ex: '2026-11')
+      if (targetMonth && !date.startsWith(targetMonth)) {
+        return;
+      }
+
       if (!data.shifts) return;
 
       (['shift1', 'shift2', 'shift3'] as const).forEach((sk) => {
         const shiftObj = data.shifts?.[sk];
         if (!shiftObj) return;
 
-        // Procura nas máquinas do turno
         // Procura nas máquinas e peças do turno
         const allTurnMachines = new Set([
           ...Object.keys(shiftObj.machines || {}),
@@ -191,35 +264,56 @@ export async function searchAllDailyReportsFirebase(query: string): Promise<Glob
         ]);
 
         allTurnMachines.forEach((mName) => {
+          // Filtro por máquina específica
+          if (targetMachine && mName.toUpperCase() !== targetMachine) {
+            return;
+          }
+
           const note = shiftObj.machines?.[mName];
           const noteStr = note ? String(note).trim() : '';
           const partStr = shiftObj.machineParts?.[mName] || data.machineParts?.[mName] || '';
 
+          // Se estiver filtrando para ter notas, ou na busca por mês/máquina, descarta células totalmente sem dados
           if (!noteStr && !partStr) return;
 
-          // Bate com nome da máquina, texto da peça, texto da anotação, data ou operador
-          if (
-            mName.toLowerCase().includes(cleanQuery) ||
-            partStr.toLowerCase().includes(cleanQuery) ||
-            noteStr.toLowerCase().includes(cleanQuery) ||
-            date.includes(cleanQuery) ||
-            (shiftObj.operatorName && shiftObj.operatorName.toLowerCase().includes(cleanQuery))
-          ) {
+          if (onlyWithNotes && (!noteStr || noteStr.toUpperCase() === 'OK')) {
+            return;
+          }
+
+          // Verificação de busca por query de texto
+          let matches = true;
+          if (queryText) {
+            matches =
+              mName.toLowerCase().includes(queryText) ||
+              partStr.toLowerCase().includes(queryText) ||
+              noteStr.toLowerCase().includes(queryText) ||
+              date.includes(queryText) ||
+              Boolean(shiftObj.operatorName && shiftObj.operatorName.toLowerCase().includes(queryText));
+          }
+
+          if (matches) {
             results.push({
               date,
               shiftKey: sk,
               shiftName: shiftNames[sk] || sk,
               machine: mName,
               text: partStr ? (noteStr ? `[PEÇA: ${partStr}] ${noteStr}` : `[PEÇA: ${partStr}]`) : noteStr,
-              operatorName: shiftObj.operatorName
+              operatorName: shiftObj.operatorName,
+              part: partStr
             });
           }
         });
       });
     });
 
-    // Ordenar pelas datas mais recentes primeiro
-    results.sort((a, b) => b.date.localeCompare(a.date));
+    // Ordenar pelas datas mais recentes primeiro, e dentro do mesmo dia pelo turno 3 -> 2 -> 1
+    results.sort((a, b) => {
+      if (a.date !== b.date) {
+        return b.date.localeCompare(a.date);
+      }
+      return b.shiftKey.localeCompare(a.shiftKey);
+    });
+
     return results;
   } catch (err) {
     console.error('Erro ao pesquisar relatórios globais:', err);

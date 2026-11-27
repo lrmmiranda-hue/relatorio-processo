@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { DailyProcessReport } from '../types';
-import { Search, FileText, Printer } from 'lucide-react';
+import { Search, FileText, Printer, History } from 'lucide-react';
 import { INITIAL_MACHINE_PARTS } from '../constants/machines';
 import { SHIFTS_CONFIG } from '../shiftUtils';
 
@@ -19,6 +19,7 @@ interface MachineMatrixViewProps {
   onOpenMenu?: () => void;
   onClearFilters?: () => void;
   onEditMachine?: (machine: string, shiftKey?: 'shift1' | 'shift2' | 'shift3') => void;
+  onFilterMachineAll?: (machine: string) => void;
 }
 
 export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
@@ -26,6 +27,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
   machinesList,
   onOpenEditShift,
   onEditMachine,
+  onFilterMachineAll,
   searchQuery: externalSearch,
   onSearchChange: setExternalSearch,
   onlyWithNotes: externalOnlyNotes,
@@ -192,17 +194,31 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
 
                 {/* Filtro das Máquinas */}
                 {onMachineFilterChange && (
-                  <select
-                    value={selectedMachineFilter || 'ALL'}
-                    onChange={(e) => onMachineFilterChange(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
-                    title="Filtrar máquina específica"
-                  >
-                    <option value="ALL">Todas as Máquinas</option>
-                    {machinesList.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1">
+                    <select
+                      value={selectedMachineFilter || 'ALL'}
+                      onChange={(e) => onMachineFilterChange(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
+                      title="Filtrar máquina específica"
+                    >
+                      <option value="ALL">Todas as Máquinas</option>
+                      {machinesList.map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+
+                    {selectedMachineFilter && selectedMachineFilter !== 'ALL' && onFilterMachineAll && (
+                      <button
+                        type="button"
+                        onClick={() => onFilterMachineAll(selectedMachineFilter)}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/70 text-red-400 hover:text-white text-xs cursor-pointer transition-colors shrink-0"
+                        title={`Pesquisar todo o histórico de relatórios da ${selectedMachineFilter}`}
+                      >
+                        <History className="w-3.5 h-3.5 text-red-500" />
+                        <span>Histórico</span>
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {/* Filtro por Turno */}
@@ -347,9 +363,24 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                         title="Clique duplo para editar esta célula"
                       >
                         <div className="flex items-center gap-1 sm:gap-1.5 whitespace-nowrap">
-                          <span className="font-bold text-white print:text-black text-[11px] sm:text-xs font-sans tracking-tight sm:tracking-wide">
-                            {machine}
-                          </span>
+                          {onFilterMachineAll ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onFilterMachineAll(machine);
+                              }}
+                              className="group/m inline-flex items-center gap-1 font-bold text-white hover:text-red-400 print:text-black text-[11px] sm:text-xs font-sans tracking-tight sm:tracking-wide cursor-pointer transition-colors text-left"
+                              title={`Clique para pesquisar todo o histórico da ${machine}`}
+                            >
+                              <span className="group-hover/m:underline underline-offset-2">{machine}</span>
+                              <History className="w-2.5 h-2.5 text-slate-500 group-hover/m:text-red-400 opacity-60 group-hover/m:opacity-100 transition-opacity shrink-0" />
+                            </button>
+                          ) : (
+                            <span className="font-bold text-white print:text-black text-[11px] sm:text-xs font-sans tracking-tight sm:tracking-wide">
+                              {machine}
+                            </span>
+                          )}
                           {(() => {
                             const part = getMachinePart(machine, selectedShiftFilter !== 'ALL' ? selectedShiftFilter : undefined);
                             if (!part) return null;
