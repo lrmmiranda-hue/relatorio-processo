@@ -154,25 +154,35 @@ export interface GlobalSearchResult {
   shiftName: string;
   machine: string;
   text: string;
+  noteText?: string;
   operatorName?: string;
   part?: string;
+  hasOccurrence: boolean;
 }
 
 export interface SearchDailyReportsOptions {
   query?: string;
   month?: string; // Formato YYYY-MM (ex: '2026-11')
+  startDate?: string; // Formato YYYY-MM-DD
+  endDate?: string; // Formato YYYY-MM-DD
   machine?: string;
+  part?: string;
   onlyWithNotes?: boolean;
+  onlyOccurrences?: boolean; // Se true, descarta dias que foram apenas 'OK' ou vazios
 }
 
-// Busca em TODAS as datas e relatórios salvos no sistema (por texto, por mês ou por máquina)
+// Busca em TODAS as datas e relatórios salvos no sistema (por texto, mês, período, máquina ou peça)
 export async function searchAllDailyReportsFirebase(
   param: string | SearchDailyReportsOptions
 ): Promise<GlobalSearchResult[]> {
   let queryText = '';
   let targetMonth = '';
+  let targetStartDate = '';
+  let targetEndDate = '';
   let targetMachine = '';
+  let targetPart = '';
   let onlyWithNotes = false;
+  let onlyOccurrences = false;
 
   if (typeof param === 'string') {
     const raw = param.trim();
@@ -223,11 +233,16 @@ export async function searchAllDailyReportsFirebase(
   } else if (param) {
     queryText = (param.query || '').trim().toLowerCase();
     targetMonth = (param.month || '').trim();
+    targetStartDate = (param.startDate || '').trim();
+    targetEndDate = (param.endDate || '').trim();
     targetMachine = (param.machine || '').trim().toUpperCase();
+    targetPart = (param.part || '').trim().toLowerCase();
     onlyWithNotes = Boolean(param.onlyWithNotes);
+    onlyOccurrences = Boolean(param.onlyOccurrences);
   }
 
-  if (!queryText && !targetMonth && !targetMachine) {
+  // Se não houver nenhum filtro aplicado, evita carregar tudo sem propósito
+  if (!queryText && !targetMonth && !targetStartDate && !targetEndDate && !targetMachine && !targetPart) {
     return [];
   }
 
@@ -250,6 +265,14 @@ export async function searchAllDailyReportsFirebase(
         return;
       }
 
+      // Filtro por período de datas (De / Até)
+      if (targetStartDate && date < targetStartDate) {
+        return;
+      }
+      if (targetEndDate && date > targetEndDate) {
+        return;
+      }
+
       if (!data.shifts) return;
 
       (['shift1', 'shift2', 'shift3'] as const).forEach((sk) => {
@@ -265,7 +288,7 @@ export async function searchAllDailyReportsFirebase(
 
         allTurnMachines.forEach((mName) => {
           // Filtro por máquina específica
-          if (targetMachine && mName.toUpperCase() !== targetMachine) {
+          if (targetMachine && targetMachine !== 'ALL' && mName.toUpperCase() !== targetMachine) {
             return;
           }
 
@@ -273,10 +296,21 @@ export async function searchAllDailyReportsFirebase(
           const noteStr = note ? String(note).trim() : '';
           const partStr = shiftObj.machineParts?.[mName] || data.machineParts?.[mName] || '';
 
-          // Se estiver filtrando para ter notas, ou na busca por mês/máquina, descarta células totalmente sem dados
+          // Filtro por peça específica
+          if (targetPart && !partStr.toLowerCase().includes(targetPart)) {
+            return;
+          }
+
+          // Se estiver sem nota e sem peça, descarta
           if (!noteStr && !partStr) return;
 
+          const isRealOccurrence = Boolean(noteStr && noteStr.toUpperCase() !== 'OK');
+
+          // Filtro de apenas anotações / apenas ocorrências reais
           if (onlyWithNotes && (!noteStr || noteStr.toUpperCase() === 'OK')) {
+            return;
+          }
+          if (onlyOccurrences && !isRealOccurrence) {
             return;
           }
 
@@ -298,8 +332,10 @@ export async function searchAllDailyReportsFirebase(
               shiftName: shiftNames[sk] || sk,
               machine: mName,
               text: partStr ? (noteStr ? `[PEÇA: ${partStr}] ${noteStr}` : `[PEÇA: ${partStr}]`) : noteStr,
+              noteText: noteStr,
               operatorName: shiftObj.operatorName,
-              part: partStr
+              part: partStr,
+              hasOccurrence: isRealOccurrence
             });
           }
         });

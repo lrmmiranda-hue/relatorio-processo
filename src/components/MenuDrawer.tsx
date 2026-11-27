@@ -42,6 +42,7 @@ interface MenuDrawerProps {
   onClearFilters: () => void;
   onSearchByMonth?: (monthStr?: string) => void;
   onSearchByMachine?: (machine: string) => void;
+  onOpenOccurrences?: () => void;
   selectedDate?: string;
 }
 
@@ -67,6 +68,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onClearFilters,
   onSearchByMonth,
   onSearchByMachine,
+  onOpenOccurrences,
   selectedDate
 }) => {
   if (!isOpen) return null;
@@ -282,6 +284,21 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 ))}
               </select>
             </div>
+
+            {/* Botão de Rastreamento de Ocorrências por Mês ou Período */}
+            {onOpenOccurrences && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenOccurrences();
+                  onClose();
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/50 text-xs font-bold text-red-300 hover:text-white flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
+              >
+                <Search className="w-4 h-4 text-red-400" />
+                <span>Rastrear Ocorrências (Mês / Período)</span>
+              </button>
+            )}
 
             {/* Ação rápida para ver todo o mês */}
             {onSearchByMonth && selectedDate && (

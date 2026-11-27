@@ -49,6 +49,7 @@ import { DEFAULT_MACHINES, INITIAL_MACHINE_PARTS, sanitizePartCode } from './con
 import { LoginModal } from './components/LoginModal';
 import { MenuDrawer } from './components/MenuDrawer';
 import { MachineMatrixView } from './components/MachineMatrixView';
+import { OccurrenceTrackerView } from './components/OccurrenceTrackerView';
 import { UppercaseTextarea } from './components/UppercaseTextarea';
 
 const getEmptyShift = (): ShiftReport => ({
@@ -58,8 +59,8 @@ const getEmptyShift = (): ShiftReport => ({
 });
 
 export default function App() {
-  // Modo de visualização: 'READ' (Modo Leitura / Painel Todas as Máquinas) ou 'EDIT' (Preenchimento do Turno)
-  const [viewMode, setViewMode] = useState<'READ' | 'EDIT'>('READ');
+  // Modo de visualização: 'READ' (Modo Leitura Diário), 'EDIT' (Preenchimento) ou 'OCCURRENCES' (Rastreamento por Mês/Período)
+  const [viewMode, setViewMode] = useState<'READ' | 'EDIT' | 'OCCURRENCES'>('READ');
 
   // Data e Turno selecionados
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString());
@@ -139,36 +140,102 @@ export default function App() {
     target: string;
   }>({ type: 'TEXT', target: '' });
 
-  // Dispara busca completa de todo o mês
-  const handleSearchByMonth = async (monthStr?: string) => {
-    const mStr = monthStr || selectedDate.slice(0, 7);
-    setGlobalSearchMode({ type: 'MONTH', target: mStr });
-    setIsSearchingGlobal(true);
-    setHasSearchedGlobal(true);
+  // ── ESTADOS EXCLUSIVOS DO RASTREAMENTO DE OCORRÊNCIAS POR MÊS OU PERÍODO ──
+  const [occurrenceDateMode, setOccurrenceDateMode] = useState<'MONTH' | 'PERIOD'>('MONTH');
+  const [occurrenceMonth, setOccurrenceMonth] = useState<string>(() => selectedDate.slice(0, 7));
+  const [occurrenceStartDate, setOccurrenceStartDate] = useState<string>(() => `${selectedDate.slice(0, 7)}-01`);
+  const [occurrenceEndDate, setOccurrenceEndDate] = useState<string>(() => selectedDate);
+  const [occurrenceMachine, setOccurrenceMachine] = useState<string>('ALL');
+  const [occurrencePart, setOccurrencePart] = useState<string>('');
+  const [occurrenceText, setOccurrenceText] = useState<string>('');
+  const [occurrenceOnlyReal, setOccurrenceOnlyReal] = useState<boolean>(true);
+  const [occurrenceResults, setOccurrenceResults] = useState<GlobalSearchResult[]>([]);
+  const [isLoadingOccurrences, setIsLoadingOccurrences] = useState<boolean>(false);
+
+  // Busca de ocorrências com debounce
+  const fetchOccurrences = async (overrides?: {
+    machine?: string;
+    part?: string;
+    query?: string;
+    onlyOccurrences?: boolean;
+    month?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    setIsLoadingOccurrences(true);
     try {
-      const results = await searchAllDailyReportsFirebase({ month: mStr });
-      setGlobalSearchResults(results);
+      const targetM = overrides?.machine !== undefined ? overrides.machine : occurrenceMachine;
+      const targetP = overrides?.part !== undefined ? overrides.part : occurrencePart;
+      const targetQ = overrides?.query !== undefined ? overrides.query : occurrenceText;
+      const onlyOcc = overrides?.onlyOccurrences !== undefined ? overrides.onlyOccurrences : occurrenceOnlyReal;
+      const mode = overrides?.month ? 'MONTH' : (overrides?.startDate ? 'PERIOD' : occurrenceDateMode);
+
+      const opts: any = {
+        machine: targetM,
+        part: targetP,
+        query: targetQ,
+        onlyOccurrences: onlyOcc
+      };
+
+      if (mode === 'MONTH') {
+        opts.month = overrides?.month || occurrenceMonth;
+      } else {
+        opts.startDate = overrides?.startDate || occurrenceStartDate;
+        opts.endDate = overrides?.endDate || occurrenceEndDate;
+      }
+
+      const res = await searchAllDailyReportsFirebase(opts);
+      setOccurrenceResults(res);
     } catch (err) {
-      console.error('Erro na pesquisa do mês:', err);
+      console.error('Erro ao buscar ocorrências:', err);
     } finally {
-      setIsSearchingGlobal(false);
+      setIsLoadingOccurrences(false);
     }
   };
 
-  // Dispara busca completa do histórico de uma máquina
-  const handleSearchByMachine = async (machineName: string) => {
-    if (!machineName || machineName === 'ALL') return;
-    setGlobalSearchMode({ type: 'MACHINE', target: machineName });
-    setIsSearchingGlobal(true);
-    setHasSearchedGlobal(true);
-    try {
-      const results = await searchAllDailyReportsFirebase({ machine: machineName });
-      setGlobalSearchResults(results);
-    } catch (err) {
-      console.error('Erro na pesquisa da máquina:', err);
-    } finally {
-      setIsSearchingGlobal(false);
+  // Carrega ocorrências sempre que estiver no modo OCCURRENCES ou mudar algum filtro
+  useEffect(() => {
+    if (viewMode !== 'OCCURRENCES') return;
+    const timer = setTimeout(() => {
+      fetchOccurrences();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [
+    viewMode,
+    occurrenceDateMode,
+    occurrenceMonth,
+    occurrenceStartDate,
+    occurrenceEndDate,
+    occurrenceMachine,
+    occurrencePart,
+    occurrenceText,
+    occurrenceOnlyReal
+  ]);
+
+  // Transições inteligentes para a tela de ocorrências
+  const handleOpenMachineOccurrences = (machine: string) => {
+    setOccurrenceMachine(machine);
+    setViewMode('OCCURRENCES');
+  };
+
+  const handleOpenMonthOccurrences = (monthStr?: string) => {
+    const targetM = monthStr || selectedDate.slice(0, 7);
+    setOccurrenceDateMode('MONTH');
+    setOccurrenceMonth(targetM);
+    setViewMode('OCCURRENCES');
+  };
+
+  // Abrir o relatório completo de um dia específico que teve ocorrência
+  const handleOpenDayReport = (dateStr: string, shiftKey?: 'shift1' | 'shift2' | 'shift3', machine?: string) => {
+    setSelectedDate(dateStr);
+    if (shiftKey) {
+      setActiveShift(shiftKey);
+      setSelectedShiftFilter(shiftKey);
     }
+    if (machine && machine !== 'ALL') {
+      setSelectedMachineFilter(machine);
+    }
+    setViewMode('READ');
   };
 
   useEffect(() => {
@@ -502,7 +569,7 @@ export default function App() {
 
   const currentShiftData = report?.shifts?.[activeShift] || getEmptyShift();
 
-  // Seletor de Modo: Leitura vs Preenchimento
+  // Seletor de Modo: Leitura vs Preenchimento vs Rastreamento de Ocorrências
   const renderModeSelector = () => (
     <div className="flex items-center p-0.5 bg-slate-950 border border-slate-800 rounded-xl shrink-0">
       <button
@@ -510,10 +577,11 @@ export default function App() {
           setViewMode('READ');
           setSelectedMachineFilter('ALL');
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${viewMode === 'READ'
+        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+          viewMode === 'READ'
             ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm'
             : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-          }`}
+        }`}
         title="Visualizar matriz de todas as máquinas nos 3 turnos"
       >
         <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -527,14 +595,29 @@ export default function App() {
           }
           setViewMode('EDIT');
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${viewMode === 'EDIT'
+        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+          viewMode === 'EDIT'
             ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm'
             : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-          }`}
+        }`}
         title={userProfile ? "Preencher apontamentos do turno" : "Identifique-se com usuário para preencher"}
       >
         <PenLine className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
         <span>Preencher</span>
+      </button>
+      <button
+        onClick={() => {
+          setViewMode('OCCURRENCES');
+        }}
+        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+          viewMode === 'OCCURRENCES'
+            ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm'
+            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+        }`}
+        title="Rastrear ocorrências por máquina, peça, mês ou período"
+      >
+        <Search className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        <span>Ocorrências</span>
       </button>
     </div>
   );
@@ -579,12 +662,12 @@ export default function App() {
         )}
       </div>
 
-      {/* Botão de Ver Mês Inteiro */}
+      {/* Botão de Ver Mês Inteiro (abre a tela de ocorrências do mês) */}
       <button
         type="button"
-        onClick={() => handleSearchByMonth(selectedDate.slice(0, 7))}
+        onClick={() => handleOpenMonthOccurrences(selectedDate.slice(0, 7))}
         className="flex items-center gap-1 px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-bold bg-slate-950 hover:bg-red-600/20 text-slate-300 hover:text-red-400 border border-slate-800 hover:border-red-500/50 transition-all cursor-pointer whitespace-nowrap shadow-xs"
-        title={`Clique para pesquisar e ver todos os apontamentos de ${formatMonthYearBr(selectedDate.slice(0, 7))}`}
+        title={`Clique para pesquisar e ver todos os dias com ocorrência em ${formatMonthYearBr(selectedDate.slice(0, 7))}`}
       >
         <CalendarDays className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-500 shrink-0" />
         <span className="hidden md:inline">Ver Mês</span>
@@ -871,7 +954,7 @@ export default function App() {
                         type="month"
                         value={globalSearchMode.target}
                         onChange={(e) => {
-                          if (e.target.value) handleSearchByMonth(e.target.value);
+                          if (e.target.value) handleOpenMonthOccurrences(e.target.value);
                         }}
                         className="bg-transparent text-red-400 font-mono text-[11px] focus:outline-none cursor-pointer"
                         title="Selecione outro mês para visualizar todos os apontamentos"
@@ -887,7 +970,7 @@ export default function App() {
                         value={globalSearchMode.target}
                         onChange={(e) => {
                           if (e.target.value && e.target.value !== 'ALL') {
-                            handleSearchByMachine(e.target.value);
+                            handleOpenMachineOccurrences(e.target.value);
                           }
                         }}
                         className="bg-transparent text-red-400 font-mono text-[11px] focus:outline-none cursor-pointer"
@@ -1002,7 +1085,40 @@ export default function App() {
           </div>
         )}
 
-        {loading ? (
+        {viewMode === 'OCCURRENCES' ? (
+          <OccurrenceTrackerView
+            machinesList={allMachines}
+            selectedMachine={occurrenceMachine}
+            onSelectMachine={setOccurrenceMachine}
+            partQuery={occurrencePart}
+            onPartQueryChange={setOccurrencePart}
+            textQuery={occurrenceText}
+            onTextQueryChange={setOccurrenceText}
+            dateMode={occurrenceDateMode}
+            onDateModeChange={setOccurrenceDateMode}
+            selectedMonth={occurrenceMonth}
+            onSelectedMonthChange={setOccurrenceMonth}
+            startDate={occurrenceStartDate}
+            onStartDateChange={setOccurrenceStartDate}
+            endDate={occurrenceEndDate}
+            onEndDateChange={setOccurrenceEndDate}
+            onlyOccurrences={occurrenceOnlyReal}
+            onToggleOnlyOccurrences={() => setOccurrenceOnlyReal(!occurrenceOnlyReal)}
+            results={occurrenceResults}
+            loading={isLoadingOccurrences}
+            onOpenDayReport={handleOpenDayReport}
+            onClearFilters={() => {
+              setOccurrenceMachine('ALL');
+              setOccurrencePart('');
+              setOccurrenceText('');
+              setOccurrenceOnlyReal(true);
+              setOccurrenceDateMode('MONTH');
+              setOccurrenceMonth(selectedDate.slice(0, 7));
+              setOccurrenceStartDate(`${selectedDate.slice(0, 7)}-01`);
+              setOccurrenceEndDate(selectedDate);
+            }}
+          />
+        ) : loading ? (
           <div className="h-64 flex flex-col items-center justify-center gap-3 text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-red-500" />
             <span className="text-xs">Carregando diário de bordo do dia...</span>
@@ -1051,7 +1167,7 @@ export default function App() {
                 onShiftFilterChange={setSelectedShiftFilter}
                 selectedMachineFilter={selectedMachineFilter}
                 onMachineFilterChange={setSelectedMachineFilter}
-                onFilterMachineAll={handleSearchByMachine}
+                onFilterMachineAll={handleOpenMachineOccurrences}
                 onOpenMenu={() => setIsMenuOpen(true)}
                 onClearFilters={handleClearFilters}
                 onEditMachine={(machine, sk) => {
@@ -1133,12 +1249,12 @@ export default function App() {
                       {selectedMachineFilter !== 'ALL' && (
                         <button
                           type="button"
-                          onClick={() => handleSearchByMachine(selectedMachineFilter)}
+                          onClick={() => handleOpenMachineOccurrences(selectedMachineFilter)}
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/70 text-red-400 hover:text-white text-xs cursor-pointer transition-colors shrink-0"
-                          title={`Pesquisar todo o histórico de relatórios da ${selectedMachineFilter}`}
+                          title={`Rastrear ocorrências da ${selectedMachineFilter}`}
                         >
                           <History className="w-3.5 h-3.5 text-red-500" />
-                          <span>Histórico</span>
+                          <span>Ocorrências</span>
                         </button>
                       )}
                     </div>
@@ -1237,9 +1353,9 @@ export default function App() {
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() => handleSearchByMachine(machine)}
+                              onClick={() => handleOpenMachineOccurrences(machine)}
                               className="group/btn flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white hover:text-red-500 dark:hover:text-red-400 tracking-tight font-mono shrink-0 cursor-pointer text-left"
-                              title={`Clique para pesquisar todo o histórico de relatórios da ${machine}`}
+                              title={`Clique para rastrear as ocorrências da ${machine} no mês ou período`}
                             >
                               <span className="group-hover/btn:underline">{machine}</span>
                               <History className="w-2.5 h-2.5 text-slate-400 group-hover/btn:text-red-400 opacity-60 group-hover/btn:opacity-100 transition-opacity" />
@@ -1364,8 +1480,12 @@ export default function App() {
         totalMachinesCount={allMachines.length}
         filteredMachinesCount={filteredMachines.length}
         onClearFilters={handleClearFilters}
-        onSearchByMonth={handleSearchByMonth}
-        onSearchByMachine={handleSearchByMachine}
+        onSearchByMonth={handleOpenMonthOccurrences}
+        onSearchByMachine={handleOpenMachineOccurrences}
+        onOpenOccurrences={() => {
+          setViewMode('OCCURRENCES');
+          setIsMenuOpen(false);
+        }}
         selectedDate={selectedDate}
       />
 
