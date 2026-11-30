@@ -5,11 +5,12 @@ import {
   Lock,
   Unlock,
   CheckCircle2,
-  Check,
   Trash2,
   Search,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  X,
   Loader2,
   FileText,
   Eye,
@@ -99,6 +100,8 @@ export default function App() {
 
   // Menu lateral drawer
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // Menu popup dos turnos no celular
+  const [isMobileShiftMenuOpen, setIsMobileShiftMenuOpen] = useState(false);
   // Menu popup do perfil / login circular
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
@@ -344,7 +347,6 @@ export default function App() {
 
   // Estados para Salvamento Automático
   const [isAutoSaving, setIsAutoSaving] = useState<boolean>(false);
-  const [lastAutoSavedTime, setLastAutoSavedTime] = useState<Date | null>(null);
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const reportRef = useRef<DailyProcessReport | null>(report);
   reportRef.current = report;
@@ -362,7 +364,6 @@ export default function App() {
 
         if (!isCancelled) {
           setIsDirty(false);
-          setLastAutoSavedTime(null);
           if (data) {
             // Mescla as peças herdadas do dia anterior para as máquinas sem peça explicitamente alterada
             const mergedParts = { ...inheritedParts, ...(data.machineParts || {}) };
@@ -475,7 +476,6 @@ export default function App() {
         if (reportRef.current) {
           await saveDailyReportFirebase(reportRef.current);
           setIsDirty(false);
-          setLastAutoSavedTime(new Date());
         }
       } catch (err) {
         console.error('Erro no salvamento automático:', err);
@@ -495,7 +495,6 @@ export default function App() {
       await saveDailyReportFirebase(report);
       setIsDirty(false);
       setSaveSuccess(true);
-      setLastAutoSavedTime(new Date());
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err: any) {
       alert('Erro ao salvar no Firebase: ' + (err.message || err));
@@ -624,41 +623,53 @@ export default function App() {
 
   // Navegação de Data - Compacto e perfeitamente ajustado para celular e desktop
   const renderDateSelector = () => (
-    <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
-      <button
-        onClick={() => handleShiftDate(-1)}
-        className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-        title="Dia anterior"
-      >
-        <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-      </button>
-
-      <div className="flex items-center px-1 text-red-400 font-sans font-normal text-[11px] sm:text-xs">
-        <input
-          type="date"
-          value={selectedDate}
-          onChange={(e) => setSelectedDate(e.target.value)}
-          className="px-0 py-0.5 bg-transparent text-[11px] sm:text-xs font-normal font-sans text-red-400 focus:outline-none cursor-pointer border-none"
-        />
-      </div>
-
-      <button
-        onClick={() => handleShiftDate(1)}
-        className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-        title="Próximo dia"
-      >
-        <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-      </button>
-
-      {selectedDate !== getLocalDateString() && (
-        <button
-          onClick={() => setSelectedDate(getLocalDateString())}
-          className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
-          title="Voltar para Hoje"
+    <div className="flex items-center gap-1.5 shrink-0">
+      {/* Indicador giratório verde quando estiver salvando (exatamente do lado esquerdo da data) */}
+      {(isAutoSaving || saving) && (
+        <div
+          className="flex items-center justify-center shrink-0"
+          title="Salvando apontamentos..."
         >
-          Hoje
-        </button>
+          <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+        </div>
       )}
+
+      <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
+        <button
+          onClick={() => handleShiftDate(-1)}
+          className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+          title="Dia anterior"
+        >
+          <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        </button>
+
+        <div className="flex items-center px-1 text-red-400 font-sans font-normal text-[11px] sm:text-xs">
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="px-0 py-0.5 bg-transparent text-[11px] sm:text-xs font-normal font-sans text-red-400 focus:outline-none cursor-pointer border-none"
+          />
+        </div>
+
+        <button
+          onClick={() => handleShiftDate(1)}
+          className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+          title="Próximo dia"
+        >
+          <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        </button>
+
+        {selectedDate !== getLocalDateString() && (
+          <button
+            onClick={() => setSelectedDate(getLocalDateString())}
+            className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
+            title="Voltar para Hoje"
+          >
+            Hoje
+          </button>
+        )}
+      </div>
     </div>
   );
 
@@ -727,13 +738,14 @@ export default function App() {
               <img src={logo1Img} alt="ATMS" className="h-6 sm:h-7 w-auto object-contain shrink-0" />
               <div className="min-w-0">
                 <h1 className="text-xs sm:text-sm font-bold text-white tracking-tight leading-tight truncate">
-                  Diário de Processo & Turnos
+                  <span className="sm:hidden">Diário de Processo</span>
+                  <span className="hidden sm:inline">Diário de Processo & Turnos</span>
                 </h1>
                 <div className="flex items-center gap-1.5 text-[9px] sm:text-[11px] text-slate-400">
                   <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-500 shrink-0" />
                   <span>{currentTime.toLocaleTimeString()}</span>
-                  <span>•</span>
-                  <span className="font-semibold text-red-500">
+                  <span className="hidden sm:inline">•</span>
+                  <span className="hidden sm:inline font-semibold text-red-500">
                     {SHIFTS_CONFIG[getCurrentActiveShift(currentTime)].name}
                   </span>
                 </div>
@@ -747,8 +759,13 @@ export default function App() {
               {renderShiftSelector(false)}
             </div>
 
-            {/* Canto Superior Direito: Impressão, Tema e Login Circular (Apenas PC; no celular já tem no menu) */}
+            {/* Canto Superior Direito: Impressão, Tema e Login Circular (PC) e Seletor de Data (Celular) */}
             <div className="flex items-center gap-2 shrink-0">
+              {/* No celular: O seletor de Data fica no topo no lugar do menu superior */}
+              <div className="sm:hidden shrink-0">
+                {renderDateSelector()}
+              </div>
+
               {/* Botão Imprimir / Salvar PDF: Apenas no modo PC */}
               <button
                 type="button"
@@ -830,32 +847,6 @@ export default function App() {
                   </button>
                 )}
               </div>
-
-              {/* MODO CELULAR: Apenas o ícone Menu sem fundo no botão */}
-              <button
-                onClick={() => setIsMenuOpen(true)}
-                className="sm:hidden relative p-1 text-slate-700 dark:text-slate-200 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer flex items-center justify-center bg-transparent border-none shadow-none"
-                title="Abrir Menu"
-              >
-                <Menu className="w-6 h-6" />
-                {(searchQuery.trim() || filterOnlyWithNotes || selectedShiftFilter !== 'ALL' || selectedMachineFilter !== 'ALL') && (
-                  <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse absolute top-0.5 right-0.5" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* LINHA INFERIOR: Apenas no Modo Celular - Mais organizado e com turnos na largura da tela */}
-          <div className="sm:hidden flex flex-col gap-1.5 pt-1.5 border-t border-slate-800/60">
-            {/* Linha 1 no celular: Leitura/Preencher e Data na frente do Preencher */}
-            <div className="flex items-center justify-between gap-1 w-full">
-              {renderModeSelector()}
-              {renderDateSelector()}
-            </div>
-
-            {/* Linha 2 no celular: Os 3 Turnos embaixo ocupando toda a largura da tela */}
-            <div className="w-full">
-              {renderShiftSelector(true)}
             </div>
           </div>
         </div>
@@ -863,16 +854,16 @@ export default function App() {
 
       {/* ── BANNER DE STATUS / BLOQUEIO DE HORÁRIO ── */}
       {viewMode === 'EDIT' && (
-        <div className="no-print print:hidden max-w-7xl mx-auto w-full px-4 pt-4">
+        <div className="no-print print:hidden max-w-7xl mx-auto w-full px-3 sm:px-4 pt-2 sm:pt-4">
           {isAdmin ? (
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs">
+            <div className="hidden sm:flex items-center gap-2 p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs">
               <Unlock className="w-4 h-4 text-blue-400 shrink-0" />
               <span>
                 <strong>Modo Administrador:</strong> Edição liberada irrestrita ({SHIFTS_CONFIG[activeShift].name}).
               </span>
             </div>
           ) : isTimeActive ? (
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
+            <div className="hidden sm:flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
               <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
                 <strong>Turno Ativo:</strong> Horário permitido para preenchimento ({SHIFTS_CONFIG[activeShift].description}).
@@ -890,7 +881,7 @@ export default function App() {
       )}
 
       {/* ── CONTEÚDO PRINCIPAL ── */}
-      <main className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-4 py-3 space-y-3">
+      <main className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-4 py-3 pb-24 sm:pb-4 space-y-3">
         {/* ── PAINEL DE RESULTADOS DA BUSCA GLOBAL (TODOS OS RELATÓRIOS E DATAS) ── */}
         {hasSearchedGlobal && (
           <div className="no-print print:hidden bg-slate-900 border border-red-500/40 rounded-2xl p-3.5 space-y-3 shadow-xl animate-fade-in">
@@ -1190,15 +1181,16 @@ export default function App() {
               /* ── APONTAMENTOS DAS MÁQUINAS / CÉLULAS ── */
               <div className="edit-view-container bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 space-y-3 sm:space-y-4">
                 {/* Barra de Filtro das Máquinas e Busca Global em Todos os Relatórios */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-2.5 border-b border-slate-800">
-                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 pb-2.5 border-b border-slate-800">
+                  {/* Linha 1 no Mobile: Busca e Filtro de Máquina */}
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
                     {/* Barra de Pesquisa Global em Todos os Relatórios e Datas */}
-                    <div className="relative flex-1 sm:flex-initial w-full sm:w-64">
+                    <div className="relative flex-1 sm:w-56 lg:w-64">
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Buscar célula, peça ou relatório..."
+                        placeholder="Buscar célula, peça..."
                         className="w-full px-2.5 py-1.5 pl-8 pr-7 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-red-500 uppercase"
                       />
                       <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2.5 top-2.5" />
@@ -1217,14 +1209,14 @@ export default function App() {
                     </div>
 
                     {/* Filtro das Máquinas */}
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <select
                         value={selectedMachineFilter}
                         onChange={(e) => setSelectedMachineFilter(e.target.value)}
                         className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
                         title="Filtrar máquina específica"
                       >
-                        <option value="ALL">Todas as Máquinas</option>
+                        <option value="ALL">Todas Máquinas</option>
                         {allMachines.map((m) => (
                           <option key={m} value={m}>{m}</option>
                         ))}
@@ -1238,61 +1230,46 @@ export default function App() {
                           title={`Rastrear ocorrências da ${selectedMachineFilter}`}
                         >
                           <History className="w-3.5 h-3.5 text-red-500" />
-                          <span>Ocorrências</span>
+                          <span className="hidden sm:inline">Ocorrências</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Linha 2 no Mobile / Continuação no Desktop: Filtros secundários e Botão Salvar */}
+                  <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+                    <div className="flex items-center gap-2 flex-1 sm:flex-initial">
+                      {/* Ver apenas com apontamento */}
+                      <button
+                        onClick={() => setFilterOnlyWithNotes(!filterOnlyWithNotes)}
+                        className={`filter-match-select flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer shrink-0 bg-slate-950 border-slate-700 ${filterOnlyWithNotes
+                            ? 'active-filter border-red-500/70 text-red-500 dark:text-red-400'
+                            : 'text-slate-300 hover:text-white'
+                          }`}
+                        title="Exibir apenas células com anotações ou ocorrências"
+                      >
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span className="whitespace-nowrap">Com Apontamento</span>
+                      </button>
+
+                      {/* Botão Limpar Filtros no Modo Preenchimento */}
+                      {(selectedMachineFilter !== 'ALL' || searchQuery.trim() || filterOnlyWithNotes || selectedDate !== getLocalDateString()) && (
+                        <button
+                          onClick={handleClearFilters}
+                          className="filter-match-select flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/50 text-red-500 dark:text-red-400 text-xs cursor-pointer transition-colors shrink-0"
+                          title="Limpar todos os filtros e voltar para a data de hoje"
+                        >
+                          <span>✕ Limpar</span>
                         </button>
                       )}
                     </div>
 
-                    {/* Ver apenas com apontamento - Fundo igual ao do filtro de máquina e sem negrito */}
-                    <button
-                      onClick={() => setFilterOnlyWithNotes(!filterOnlyWithNotes)}
-                      className={`filter-match-select flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer shrink-0 bg-slate-950 border-slate-700 ${filterOnlyWithNotes
-                          ? 'active-filter border-red-500/70 text-red-500 dark:text-red-400'
-                          : 'text-slate-300 hover:text-white'
-                        }`}
-                      title="Exibir apenas células com anotações ou ocorrências"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Apenas com Apontamento</span>
-                    </button>
-
-                    {/* Botão Limpar Filtros no Modo Preenchimento */}
-                    {(selectedMachineFilter !== 'ALL' || searchQuery.trim() || filterOnlyWithNotes || selectedDate !== getLocalDateString()) && (
-                      <button
-                        onClick={handleClearFilters}
-                        className="filter-match-select flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/50 text-red-500 dark:text-red-400 text-xs cursor-pointer transition-colors shrink-0"
-                        title="Limpar todos os filtros e voltar para a data de hoje"
-                      >
-                        <span>✕ Limpar Filtros</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Lado Direito: Status de Salvamento Automático + Botão Salvar Manual */}
-                  {viewMode === 'EDIT' && (
-                    <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
-                      {/* Indicador de Salvamento Automático */}
-                      {isAutoSaving ? (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-500 animate-pulse bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 shrink-0">
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                          <span>Salvando...</span>
-                        </span>
-                      ) : lastAutoSavedTime && !isDirty ? (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20 shrink-0">
-                          <Check className="w-3 h-3" />
-                          <span>Salvo autom. ({lastAutoSavedTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})</span>
-                        </span>
-                      ) : isDirty ? (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-500/90 bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 shrink-0">
-                          <span>Alterações pendentes...</span>
-                        </span>
-                      ) : null}
-
-                      {/* Botão Salvar Manual */}
+                    {/* Botão Salvar Manual */}
+                    {viewMode === 'EDIT' && (
                       <button
                         onClick={handleSaveReport}
                         disabled={!canEdit || loading || saving}
-                        className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${saveSuccess
+                        className={`flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${saveSuccess
                             ? 'bg-emerald-500 text-white shadow-emerald-500/20'
                             : 'bg-red-600 hover:bg-red-500 text-white shadow-red-600/20'
                           }`}
@@ -1312,8 +1289,8 @@ export default function App() {
                           </>
                         )}
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 {/* Grade de Máquinas */}
@@ -1435,6 +1412,204 @@ export default function App() {
           </>
         )}
       </main>
+
+      {/* ── POPUP SELETOR DOS 3 TURNOS NO CELULAR ── */}
+      {isMobileShiftMenuOpen && (
+        <div className="sm:hidden fixed inset-0 z-50 flex flex-col justify-end no-print">
+          {/* Backdrop com desfoque suave para fechar ao tocar fora */}
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-fade-in"
+            onClick={() => setIsMobileShiftMenuOpen(false)}
+          />
+
+          {/* Card / Sheet deslizante sobre a barra de navegação */}
+          <div className="relative z-10 bg-white dark:bg-[#131418] border-t border-x border-slate-200 dark:border-[#24262f] rounded-t-3xl p-4 pb-6 space-y-3 shadow-2xl animate-fade-in mb-14 text-slate-900 dark:text-slate-100">
+            <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" />
+
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-red-600 dark:text-red-500" />
+                  Selecione o Turno
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Escolha o turno desejado para visualização ou preenchimento</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileShiftMenuOpen(false)}
+                className="p-1.5 rounded-xl bg-slate-100 dark:bg-[#1e2027] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                title="Fechar seleção de turnos"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* As 3 opções de turno */}
+            <div className="space-y-2 pt-1">
+              {(['shift1', 'shift2', 'shift3'] as const).map((sk) => {
+                const cfg = SHIFTS_CONFIG[sk];
+                const isSelected = activeShift === sk;
+                const isNow = isShiftTimeActive(sk, selectedDate, currentTime);
+                const shiftLabels: Record<ShiftKey, string> = {
+                  shift1: '1º Turno',
+                  shift2: '2º Turno',
+                  shift3: '3º Turno'
+                };
+
+                return (
+                  <button
+                    key={sk}
+                    type="button"
+                    onClick={() => {
+                      setActiveShift(sk);
+                      if (viewMode === 'READ') {
+                        setSelectedShiftFilter(sk);
+                      }
+                      setIsMobileShiftMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between p-3 rounded-2xl border transition-all text-left cursor-pointer ${
+                      isSelected
+                        ? 'bg-red-50 dark:bg-red-600/20 border-red-500 text-red-600 dark:text-white shadow-md'
+                        : 'bg-slate-50 dark:bg-[#0f1013] border-slate-200 dark:border-[#262832] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1e2027]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs ${
+                        isSelected ? 'bg-red-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}>
+                        {sk === 'shift1' ? '1º' : sk === 'shift2' ? '2º' : '3º'}
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold flex items-center gap-2">
+                          <span>{shiftLabels[sk]}</span>
+                          {isNow && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                              Agora
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {cfg.startTime} às {cfg.endTime}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {isNow ? (
+                        <span className="text-emerald-600 dark:text-emerald-400 text-xs font-semibold">Ativo</span>
+                      ) : isAdmin ? (
+                        <span title="Liberado Administrador">
+                          <Unlock className="w-4 h-4 text-emerald-500" />
+                        </span>
+                      ) : (
+                        <span title="Bloqueado fora de horário">
+                          <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                        </span>
+                      )}
+                      {isSelected && (
+                        <div className="w-2.5 h-2.5 rounded-full bg-red-600 dark:bg-red-500" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MENU INFERIOR FIXO NO CELULAR (BOTTOM NAVIGATION BAR) ── */}
+      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#131418] border-t border-slate-200 dark:border-[#24262f] px-1 py-0 flex items-stretch justify-around shadow-2xl no-print h-14">
+        {/* 1. Leitura */}
+        <button
+          type="button"
+          onClick={() => {
+            setIsMobileShiftMenuOpen(false);
+            setViewMode('READ');
+            setSelectedMachineFilter('ALL');
+          }}
+          className={`relative flex-1 flex flex-col items-center justify-center pt-1.5 pb-1 px-1 transition-colors cursor-pointer text-slate-500 dark:text-[#686b78] hover:text-slate-700 dark:hover:text-slate-300 ${
+            viewMode === 'READ' ? 'font-bold' : 'font-medium'
+          }`}
+        >
+          {viewMode === 'READ' && (
+            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-9 h-[3px] bg-red-600 rounded-b-full" />
+          )}
+          <Eye className="w-5 h-5 mb-0.5" />
+          <span className="text-[10px] tracking-tight">Leitura</span>
+        </button>
+
+        {/* 2. Preencher */}
+        <button
+          type="button"
+          onClick={() => {
+            setIsMobileShiftMenuOpen(false);
+            if (!userProfile) {
+              setIsLoginModalOpen(true);
+              return;
+            }
+            setViewMode('EDIT');
+          }}
+          className={`relative flex-1 flex flex-col items-center justify-center pt-1.5 pb-1 px-1 transition-colors cursor-pointer text-slate-500 dark:text-[#686b78] hover:text-slate-700 dark:hover:text-slate-300 ${
+            viewMode === 'EDIT' ? 'font-bold' : 'font-medium'
+          }`}
+        >
+          {viewMode === 'EDIT' && (
+            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-9 h-[3px] bg-red-600 rounded-b-full" />
+          )}
+          <PenLine className="w-5 h-5 mb-0.5" />
+          <span className="text-[10px] tracking-tight">Preencher</span>
+        </button>
+
+        {/* 3. Turnos (abre popup com as 3 opções de turno) */}
+        <button
+          type="button"
+          onClick={() => setIsMobileShiftMenuOpen((prev) => !prev)}
+          className={`relative flex-1 flex flex-col items-center justify-center pt-1.5 pb-1 px-1 transition-colors cursor-pointer text-slate-500 dark:text-[#686b78] hover:text-slate-700 dark:hover:text-slate-300 ${
+            isMobileShiftMenuOpen ? 'font-bold' : 'font-medium'
+          }`}
+        >
+          {isMobileShiftMenuOpen && (
+            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-9 h-[3px] bg-red-600 rounded-b-full" />
+          )}
+          <div className="relative mb-0.5">
+            <Clock className="w-5 h-5" />
+            {isShiftTimeActive(activeShift, selectedDate, currentTime) && (
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse absolute -top-0.5 -right-0.5 ring-1 ring-white dark:ring-[#131418]" />
+            )}
+          </div>
+          <div className="flex items-center gap-0.5">
+            <span className="text-[10px] tracking-tight">
+              {activeShift === 'shift1' ? '1º Turno' : activeShift === 'shift2' ? '2º Turno' : '3º Turno'}
+            </span>
+            <ChevronUp className={`w-3 h-3 transition-transform ${isMobileShiftMenuOpen ? 'rotate-180' : ''}`} />
+          </div>
+        </button>
+
+        {/* 4. Menu (Posição no canto a direita) */}
+        <button
+          type="button"
+          onClick={() => {
+            setIsMobileShiftMenuOpen(false);
+            setIsMenuOpen(true);
+          }}
+          className={`relative flex-1 flex flex-col items-center justify-center pt-1.5 pb-1 px-1 transition-colors cursor-pointer text-slate-500 dark:text-[#686b78] hover:text-slate-700 dark:hover:text-slate-300 ${
+            isMenuOpen ? 'font-bold' : 'font-medium'
+          }`}
+        >
+          {isMenuOpen && (
+            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-9 h-[3px] bg-red-600 rounded-b-full" />
+          )}
+          <div className="relative mb-0.5">
+            <Menu className="w-5 h-5" />
+            {(searchQuery.trim() || filterOnlyWithNotes || selectedShiftFilter !== 'ALL' || selectedMachineFilter !== 'ALL') && (
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse absolute -top-0.5 -right-0.5 ring-1 ring-white dark:ring-[#131418]" />
+            )}
+          </div>
+          <span className="text-[10px] tracking-tight">Menu</span>
+        </button>
+      </nav>
 
       {/* ── MODAIS ── */}
 

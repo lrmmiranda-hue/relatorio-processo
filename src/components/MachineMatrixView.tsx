@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { DailyProcessReport } from '../types';
-import { Search, FileText, Printer, History } from 'lucide-react';
+import { Search, FileText, History } from 'lucide-react';
 import { INITIAL_MACHINE_PARTS } from '../constants/machines';
 import { SHIFTS_CONFIG } from '../shiftUtils';
 
@@ -116,7 +116,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
     const trimmed = (val || '').trim();
     if (!trimmed) {
       return (
-        <span className="text-slate-600 print:text-gray-400 select-none block text-center text-xs">
+        <span className="text-slate-400 dark:text-slate-600 print:text-gray-400 select-none block text-center text-xs">
           —
         </span>
       );
@@ -129,7 +129,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
           if (onEditMachine) onEditMachine(machine, shiftKey);
           else if (onOpenEditShift) onOpenEditShift(shiftKey);
         }}
-        className="font-sans text-[11px] whitespace-pre-wrap break-words text-slate-200 print:text-black font-normal leading-tight uppercase select-none cursor-pointer"
+        className="font-sans text-[11px] whitespace-pre-wrap break-words text-slate-800 dark:text-slate-200 print:text-black font-normal leading-tight uppercase select-none cursor-pointer"
         title="Clique duplo para editar esta célula"
       >
         {trimmed.toUpperCase()}
@@ -164,7 +164,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
             {/* Versão Celular: Oculto para manter a tela limpa; filtros acessíveis pelo menu */}
 
             {/* Versão Desktop: Barra Completa */}
-            <div className="hidden sm:flex bg-slate-900 border border-slate-800 rounded-2xl p-2.5 items-center justify-between gap-3 shadow-sm">
+            <div className="hidden sm:flex bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 items-center justify-between gap-3 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
                 {/* Busca */}
                 <div className="relative">
@@ -173,9 +173,9 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buscar célula ou peça..."
-                    className="px-2.5 py-1.5 pl-8 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500 w-44 uppercase"
+                    className="px-2.5 py-1.5 pl-8 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-red-500 w-44 uppercase"
                   />
-                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2.5 top-2.5" />
                 </div>
 
                 {/* Filtro das Máquinas */}
@@ -184,7 +184,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                     <select
                       value={selectedMachineFilter || 'ALL'}
                       onChange={(e) => onMachineFilterChange(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
                       title="Filtrar máquina específica"
                     >
                       <option value="ALL">Todas as Máquinas</option>
@@ -197,7 +197,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onFilterMachineAll(selectedMachineFilter)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/70 text-red-400 hover:text-white text-xs cursor-pointer transition-colors shrink-0"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 hover:border-red-500/70 text-red-600 dark:text-red-400 hover:text-slate-900 dark:hover:text-white text-xs cursor-pointer transition-colors shrink-0"
                         title={`Pesquisar todo o histórico de relatórios da ${selectedMachineFilter}`}
                       >
                         <History className="w-3.5 h-3.5 text-red-500" />
@@ -211,7 +211,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                 <select
                   value={selectedShiftFilter}
                   onChange={(e) => setSelectedShiftFilter(e.target.value as any)}
-                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-300 focus:outline-none focus:border-red-500 cursor-pointer"
                 >
                   <option value="ALL">Todos os Turnos</option>
                   <option value="shift1">1º Turno</option>
@@ -222,10 +222,10 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                 {/* Toggle Apenas com Apontamento - Fundo igual ao do filtro de máquina e sem negrito */}
                 <button
                   onClick={() => setOnlyWithNotes()}
-                  className={`filter-match-select flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer shrink-0 bg-slate-950 border-slate-700 ${
+                  className={`filter-match-select flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer shrink-0 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 ${
                     onlyWithNotes
-                      ? 'active-filter border-red-500/70 text-red-500 dark:text-red-400'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'active-filter border-red-500/70 text-red-600 dark:text-red-400 font-bold'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                   title="Exibir apenas células com anotações ou ocorrências"
                 >
@@ -237,31 +237,20 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                 {hasActiveFilters && (
                   <button
                     onClick={handleResetAllFilters}
-                    className="filter-match-select flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-red-500/50 text-red-500 dark:text-red-400 text-xs cursor-pointer transition-colors shrink-0"
+                    className="filter-match-select flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 hover:border-red-500/50 text-red-600 dark:text-red-400 text-xs cursor-pointer transition-colors shrink-0"
                     title="Limpar todos os filtros da tabela"
                   >
                     <span>✕ Limpar Filtros</span>
                   </button>
                 )}
               </div>
-
-              {/* Botão Imprimir / Salvar PDF (Ajustado para 1 página) */}
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-500 text-xs font-semibold cursor-pointer transition-all shadow-sm shrink-0 ml-auto"
-                title="Imprimir relatório ou Salvar como PDF formatado em 1 página A4"
-              >
-                <Printer className="w-3.5 h-3.5 text-red-400" />
-                <span>Imprimir / PDF</span>
-              </button>
             </div>
           </div>
         );
       })()}
 
       {/* ── TABELA MATRIZ DIÁRIA DE CÉLULAS X TURNOS (TELA + IMPRESSÃO) ── */}
-      <div id="printable-matrix-report" className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div id="printable-matrix-report" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xl">
         {/* Cabeçalho exclusivo para a impressão A4 (Reduzido e compacto) */}
         <div className="print-header-banner hidden p-2 border-b border-black mb-1.5">
           <div className="flex justify-between items-center">
@@ -285,13 +274,13 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse table-fixed print-compact-table">
             <thead>
-              <tr className="bg-slate-950 border-b border-slate-800 text-slate-300 font-bold uppercase tracking-wider text-xs print:bg-gray-200 print:text-black">
-                <th className="py-2 px-1 sm:px-2 w-[85px] sm:w-28 shrink-0 font-bold text-white print:text-black text-[11px] sm:text-xs font-sans uppercase tracking-wider">
+              <tr className="bg-slate-100 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-xs print:bg-gray-200 print:text-black">
+                <th className="py-2 px-1 sm:px-2 w-[85px] sm:w-28 shrink-0 font-bold text-slate-900 dark:text-white print:text-black text-[11px] sm:text-xs font-sans uppercase tracking-wider">
                   Célula / Peça
                 </th>
                 {(selectedShiftFilter === 'ALL' || selectedShiftFilter === 'shift1') && (
                   <th 
-                    className="py-2 px-2 border-l border-slate-800 print:border-gray-400 font-bold text-slate-300 print:text-black text-xs uppercase tracking-wider text-center"
+                    className="py-2 px-2 border-l border-slate-200 dark:border-slate-800 print:border-gray-400 font-bold text-slate-700 dark:text-slate-300 print:text-black text-xs uppercase tracking-wider text-center"
                     title={`${SHIFTS_CONFIG.shift1.name} (${SHIFTS_CONFIG.shift1.description})`}
                   >
                     1º Turno
@@ -299,7 +288,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                 )}
                 {(selectedShiftFilter === 'ALL' || selectedShiftFilter === 'shift2') && (
                   <th 
-                    className="py-2 px-2 border-l border-slate-800 print:border-gray-400 font-bold text-slate-300 print:text-black text-xs uppercase tracking-wider text-center"
+                    className="py-2 px-2 border-l border-slate-200 dark:border-slate-800 print:border-gray-400 font-bold text-slate-700 dark:text-slate-300 print:text-black text-xs uppercase tracking-wider text-center"
                     title={`${SHIFTS_CONFIG.shift2.name} (${SHIFTS_CONFIG.shift2.description})`}
                   >
                     2º Turno
@@ -307,7 +296,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                 )}
                 {(selectedShiftFilter === 'ALL' || selectedShiftFilter === 'shift3') && (
                   <th 
-                    className="py-2 px-2 border-l border-slate-800 print:border-gray-400 font-bold text-slate-300 print:text-black text-xs uppercase tracking-wider text-center"
+                    className="py-2 px-2 border-l border-slate-200 dark:border-slate-800 print:border-gray-400 font-bold text-slate-700 dark:text-slate-300 print:text-black text-xs uppercase tracking-wider text-center"
                     title={`${SHIFTS_CONFIG.shift3.name} (${SHIFTS_CONFIG.shift3.description})`}
                   >
                     3º Turno
@@ -315,7 +304,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70 print:divide-gray-400">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70 print:divide-gray-400">
               {displayedMachines.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="p-8 text-center text-slate-500 italic text-xs">
@@ -335,28 +324,28 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                         if (onEditMachine) onEditMachine(machine, selectedShiftFilter !== 'ALL' ? selectedShiftFilter : undefined);
                       }}
                       className={`transition-colors cursor-pointer ${
-                        idx % 2 === 0 ? 'bg-slate-900/40' : 'bg-slate-900/90'
-                      } hover:bg-slate-800/60 print:bg-transparent`}
+                        idx % 2 === 0 ? 'bg-white dark:bg-slate-900/40' : 'bg-slate-50/70 dark:bg-slate-900/90'
+                      } hover:bg-slate-100 dark:hover:bg-slate-800/60 print:bg-transparent`}
                       title="Clique duplo para editar esta célula"
                     >
-                      {/* Célula e Peça no Modo Leitura (lado a lado na mesma linha de forma limpa e compacta) */}
+                      {/* Célula e Peça no Modo Leitura (Peça abaixo da célula para não remontar na linha divisória) */}
                       <td 
                         onDoubleClick={(e) => {
                           e.stopPropagation();
                           if (onEditMachine) onEditMachine(machine, selectedShiftFilter !== 'ALL' ? selectedShiftFilter : undefined);
                         }}
-                        className="py-1 sm:py-1.5 px-1 sm:px-2 font-sans print:text-black cursor-pointer"
+                        className="py-1.5 px-1 sm:px-2 font-sans print:text-black cursor-pointer align-middle"
                         title="Clique duplo para editar esta célula"
                       >
-                        <div className="flex items-center gap-1 whitespace-nowrap">
-                          <span className="font-bold text-white print:text-black text-[11px] sm:text-xs font-sans tracking-tight shrink-0">
+                        <div className="flex flex-col items-start gap-0.5">
+                          <span className="font-bold text-slate-900 dark:text-white print:text-black text-[11px] sm:text-xs font-sans tracking-tight whitespace-nowrap">
                             {machine}
                           </span>
                           {(() => {
                             const part = getMachinePart(machine, selectedShiftFilter !== 'ALL' ? selectedShiftFilter : undefined);
                             if (!part) return null;
                             return (
-                              <span className="inline-flex items-center px-1 py-0.5 rounded bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 print:text-black print:bg-transparent print:border-none print:p-0 font-sans font-bold text-[9px] sm:text-[10px] shrink-0">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 print:text-black print:bg-transparent print:border-none print:p-0 font-sans font-bold text-[9px] sm:text-[10px] shrink-0">
                                 {part}
                               </span>
                             );
@@ -370,7 +359,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                             e.stopPropagation();
                             if (onEditMachine) onEditMachine(machine, 'shift1');
                           }}
-                          className="py-1.5 px-2 border-l border-slate-800 print:border-gray-400 cursor-pointer"
+                          className="py-1.5 px-2 border-l border-slate-200 dark:border-slate-800 print:border-gray-400 cursor-pointer"
                           title="Clique duplo para editar no 1º Turno"
                         >
                           {renderCellContent(t1, 'shift1', machine)}
@@ -383,7 +372,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                             e.stopPropagation();
                             if (onEditMachine) onEditMachine(machine, 'shift2');
                           }}
-                          className="py-1.5 px-2 border-l border-slate-800 print:border-gray-400 cursor-pointer"
+                          className="py-1.5 px-2 border-l border-slate-200 dark:border-slate-800 print:border-gray-400 cursor-pointer"
                           title="Clique duplo para editar no 2º Turno"
                         >
                           {renderCellContent(t2, 'shift2', machine)}
@@ -396,7 +385,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                             e.stopPropagation();
                             if (onEditMachine) onEditMachine(machine, 'shift3');
                           }}
-                          className="py-1.5 px-2 border-l border-slate-800 print:border-gray-400 cursor-pointer"
+                          className="py-1.5 px-2 border-l border-slate-200 dark:border-slate-800 print:border-gray-400 cursor-pointer"
                           title="Clique duplo para editar no 3º Turno"
                         >
                           {renderCellContent(t3, 'shift3', machine)}

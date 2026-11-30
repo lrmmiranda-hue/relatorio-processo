@@ -97,8 +97,9 @@ html.dark body {
   opacity: 1;
 }
 
-/* Cabeçalho no Modo Escuro */
-.dark header {
+/* Cabeçalho e Barra Inferior no Modo Escuro */
+.dark header,
+.dark nav {
   background-color: #131418 !important; /* Carbono elevado */
   border-color: #24262f !important;
   box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.4) !important;
