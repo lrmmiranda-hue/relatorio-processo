@@ -161,21 +161,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
 
         return (
           <div className="no-print print:hidden">
-            {/* Versão Celular: Exibe apenas se houver filtros ativos */}
-            {hasActiveFilters ? (
-              <div className="sm:hidden flex items-center justify-between px-2.5 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-[11px] mb-1">
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 font-semibold truncate">
-                  Filtros Ativos
-                  {selectedMachineFilter && selectedMachineFilter !== 'ALL' && ` [${selectedMachineFilter}]`}
-                </span>
-                <button
-                  onClick={handleResetAllFilters}
-                  className="text-[10px] text-red-400 hover:text-white cursor-pointer"
-                >
-                  ✕ Limpar Filtros
-                </button>
-              </div>
-            ) : null}
+            {/* Versão Celular: Oculto para manter a tela limpa; filtros acessíveis pelo menu */}
 
             {/* Versão Desktop: Barra Completa */}
             <div className="hidden sm:flex bg-slate-900 border border-slate-800 rounded-2xl p-2.5 items-center justify-between gap-3 shadow-sm">
@@ -300,7 +286,7 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
           <table className="w-full text-xs text-left border-collapse table-fixed print-compact-table">
             <thead>
               <tr className="bg-slate-950 border-b border-slate-800 text-slate-300 font-bold uppercase tracking-wider text-xs print:bg-gray-200 print:text-black">
-                <th className="py-2 px-1.5 sm:px-2 w-[102px] sm:w-32 shrink-0 font-bold text-white print:text-black text-[11px] sm:text-xs font-sans uppercase tracking-wider">
+                <th className="py-2 px-1 sm:px-2 w-[85px] sm:w-28 shrink-0 font-bold text-white print:text-black text-[11px] sm:text-xs font-sans uppercase tracking-wider">
                   Célula / Peça
                 </th>
                 {(selectedShiftFilter === 'ALL' || selectedShiftFilter === 'shift1') && (
@@ -353,39 +339,24 @@ export const MachineMatrixView: React.FC<MachineMatrixViewProps> = ({
                       } hover:bg-slate-800/60 print:bg-transparent`}
                       title="Clique duplo para editar esta célula"
                     >
-                      {/* Célula e Peça no Modo Leitura (lado a lado na mesma linha) */}
+                      {/* Célula e Peça no Modo Leitura (lado a lado na mesma linha de forma limpa e compacta) */}
                       <td 
                         onDoubleClick={(e) => {
                           e.stopPropagation();
                           if (onEditMachine) onEditMachine(machine, selectedShiftFilter !== 'ALL' ? selectedShiftFilter : undefined);
                         }}
-                        className="py-1 sm:py-1.5 px-1.5 sm:px-2.5 font-sans print:text-black cursor-pointer"
+                        className="py-1 sm:py-1.5 px-1 sm:px-2 font-sans print:text-black cursor-pointer"
                         title="Clique duplo para editar esta célula"
                       >
-                        <div className="flex items-center gap-1 sm:gap-1.5 whitespace-nowrap">
-                          {onFilterMachineAll ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onFilterMachineAll(machine);
-                              }}
-                              className="group/m inline-flex items-center gap-1 font-bold text-white hover:text-red-400 print:text-black text-[11px] sm:text-xs font-sans tracking-tight sm:tracking-wide cursor-pointer transition-colors text-left"
-                              title={`Clique para pesquisar todo o histórico da ${machine}`}
-                            >
-                              <span className="group-hover/m:underline underline-offset-2">{machine}</span>
-                              <History className="w-2.5 h-2.5 text-slate-500 group-hover/m:text-red-400 opacity-60 group-hover/m:opacity-100 transition-opacity shrink-0" />
-                            </button>
-                          ) : (
-                            <span className="font-bold text-white print:text-black text-[11px] sm:text-xs font-sans tracking-tight sm:tracking-wide">
-                              {machine}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-1 whitespace-nowrap">
+                          <span className="font-bold text-white print:text-black text-[11px] sm:text-xs font-sans tracking-tight shrink-0">
+                            {machine}
+                          </span>
                           {(() => {
                             const part = getMachinePart(machine, selectedShiftFilter !== 'ALL' ? selectedShiftFilter : undefined);
                             if (!part) return null;
                             return (
-                              <span className="inline-flex items-center px-1 sm:px-1.5 py-0.5 rounded bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 print:text-black print:bg-transparent print:border-none print:p-0 font-sans font-bold text-[9px] sm:text-[10px] shrink-0">
+                              <span className="inline-flex items-center px-1 py-0.5 rounded bg-amber-500/15 dark:bg-amber-400/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 print:text-black print:bg-transparent print:border-none print:p-0 font-sans font-bold text-[9px] sm:text-[10px] shrink-0">
                                 {part}
                               </span>
                             );

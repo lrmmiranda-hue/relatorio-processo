@@ -609,7 +609,7 @@ export default function App() {
         onClick={() => {
           setViewMode('OCCURRENCES');
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+        className={`hidden sm:flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
           viewMode === 'OCCURRENCES'
             ? 'bg-red-600 text-white hover:bg-red-600 hover:text-white shadow-sm'
             : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -622,59 +622,43 @@ export default function App() {
     </div>
   );
 
-  // Navegação de Data - Colocada DIRETAMENTE NA FRENTE DO PREENCHER (com opção de ver todo o mês)
+  // Navegação de Data - Compacto e perfeitamente ajustado para celular e desktop
   const renderDateSelector = () => (
-    <div className="flex items-center gap-1 shrink-0">
-      <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
-        <button
-          onClick={() => handleShiftDate(-1)}
-          className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-          title="Dia anterior"
-        >
-          <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-        </button>
+    <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-xl border border-slate-800 shrink-0">
+      <button
+        onClick={() => handleShiftDate(-1)}
+        className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+        title="Dia anterior"
+      >
+        <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+      </button>
 
-        <div className="flex items-center px-1 text-red-400 font-sans font-normal text-[11px] sm:text-xs">
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-0 py-0.5 bg-transparent text-[11px] sm:text-xs font-normal font-sans text-red-400 focus:outline-none cursor-pointer border-none"
-          />
-        </div>
-
-        <button
-          onClick={() => handleShiftDate(1)}
-          className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-          title="Próximo dia"
-        >
-          <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-        </button>
-
-        {selectedDate !== getLocalDateString() && (
-          <button
-            onClick={() => setSelectedDate(getLocalDateString())}
-            className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
-            title="Voltar para Hoje"
-          >
-            Hoje
-          </button>
-        )}
+      <div className="flex items-center px-1 text-red-400 font-sans font-normal text-[11px] sm:text-xs">
+        <input
+          type="date"
+          value={selectedDate}
+          onChange={(e) => setSelectedDate(e.target.value)}
+          className="px-0 py-0.5 bg-transparent text-[11px] sm:text-xs font-normal font-sans text-red-400 focus:outline-none cursor-pointer border-none"
+        />
       </div>
 
-      {/* Botão de Ver Mês Inteiro (abre a tela de ocorrências do mês) */}
       <button
-        type="button"
-        onClick={() => handleOpenMonthOccurrences(selectedDate.slice(0, 7))}
-        className="flex items-center gap-1 px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-bold bg-slate-950 hover:bg-red-600/20 text-slate-300 hover:text-red-400 border border-slate-800 hover:border-red-500/50 transition-all cursor-pointer whitespace-nowrap shadow-xs"
-        title={`Clique para pesquisar e ver todos os dias com ocorrência em ${formatMonthYearBr(selectedDate.slice(0, 7))}`}
+        onClick={() => handleShiftDate(1)}
+        className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+        title="Próximo dia"
       >
-        <CalendarDays className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-500 shrink-0" />
-        <span className="hidden md:inline">Ver Mês</span>
-        <span className="font-mono text-[10px] text-red-400">
-          ({selectedDate.slice(5, 7)}/{selectedDate.slice(0, 4)})
-        </span>
+        <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
       </button>
+
+      {selectedDate !== getLocalDateString() && (
+        <button
+          onClick={() => setSelectedDate(getLocalDateString())}
+          className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors cursor-pointer"
+          title="Voltar para Hoje"
+        >
+          Hoje
+        </button>
+      )}
     </div>
   );
 
@@ -1129,9 +1113,9 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* Aviso com a DATA FILTRADA e filtros em destaque (visível tanto no modo Leitura quanto no Preenchimento) */}
+            {/* Aviso com a DATA FILTRADA e filtros em destaque (apenas no PC para não poluir o celular) */}
             {(searchQuery.trim() || filterOnlyWithNotes || selectedShiftFilter !== 'ALL' || selectedMachineFilter !== 'ALL' || selectedDate !== getLocalDateString()) && (
-              <div className="no-print print:hidden flex items-center justify-between px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs animate-fade-in">
+              <div className="no-print print:hidden hidden sm:flex items-center justify-between px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs animate-fade-in">
                 <div className="flex items-center gap-2 truncate">
                   <Filter className="w-3.5 h-3.5 shrink-0 text-red-500" />
                   <span className="truncate">
